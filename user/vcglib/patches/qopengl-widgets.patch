@@ -1,0 +1,106 @@
+diff --git a/wrap/gui/coordinateframe.cpp b/wrap/gui/coordinateframe.cpp
+index 7877174..2aef61e 100644
+--- a/wrap/gui/coordinateframe.cpp
++++ b/wrap/gui/coordinateframe.cpp
+@@ -62,7 +62,7 @@ CoordinateFrame::CoordinateFrame(float s)
+   font.setFamily("Helvetica");
+ }
+ 
+-void CoordinateFrame::Render(QGLWidget* glw,QPainter* p)
++void CoordinateFrame::Render(QOpenGLWidget* glw,QPainter* p)
+ {
+   assert( glw!= NULL);
+   glPushAttrib(GL_ALL_ATTRIB_BITS);
+@@ -205,7 +205,7 @@ MovableCoordinateFrame::MovableCoordinateFrame(float size)
+   // nothing here
+ }
+ 
+-void MovableCoordinateFrame::Render(QGLWidget* gla, QPainter *p)
++void MovableCoordinateFrame::Render(QOpenGLWidget* gla, QPainter *p)
+ {
+   glPushMatrix();
+ 
+diff --git a/wrap/gui/coordinateframe.h b/wrap/gui/coordinateframe.h
+index 56aa425..5751217 100644
+--- a/wrap/gui/coordinateframe.h
++++ b/wrap/gui/coordinateframe.h
+@@ -47,7 +47,7 @@ first version
+ #include <vcg/math/similarity.h>
+ #include <vcg/space/color4.h>
+ 
+-#include <QGLWidget>
++#include <QOpenGLWidget>
+ 
+ namespace vcg {
+ 
+@@ -80,7 +80,7 @@ public:
+ 
+     @param glw the GL widget.
+   */
+-  virtual void Render(QGLWidget* glw,QPainter* p = NULL);
++  virtual void Render(QOpenGLWidget* glw,QPainter* p = NULL);
+   // data
+ 
+   /// The color used for the ticks, the ticks values and the head of the arrows.
+@@ -148,7 +148,7 @@ public:
+ 
+     @param glw the GL widget.
+   */
+-  virtual void Render(QGLWidget* glw,QPainter* p = NULL);
++  virtual void Render(QOpenGLWidget* glw,QPainter* p = NULL);
+ 
+   /*!
+     @brief Reset the position and/or the rotation of the coordinate frame.
+diff --git a/wrap/gui/rubberband.cpp b/wrap/gui/rubberband.cpp
+index 57d8163..1abd603 100644
+--- a/wrap/gui/rubberband.cpp
++++ b/wrap/gui/rubberband.cpp
+@@ -41,7 +41,7 @@ Rubberband::Rubberband(Color4b c)
+ 	this->Reset();
+ }
+ 
+-void Rubberband::Render(QGLWidget* gla)
++void Rubberband::Render(QOpenGLWidget* gla)
+ {
+   if(have_to_pick){
+     assert(currentphase!=RUBBER_DRAGGED);
+@@ -139,7 +139,7 @@ void Rubberband::Render(QGLWidget* gla)
+   assert(!glGetError());
+ }
+ 
+-void Rubberband::RenderLine(QGLWidget* /*gla*/, Point3f AA, Point3f BB)
++void Rubberband::RenderLine(QOpenGLWidget* /*gla*/, Point3f AA, Point3f BB)
+ {
+ 	// Drawing of the line from AA to BB
+ 	glPushAttrib(GL_DEPTH_BUFFER_BIT | GL_ENABLE_BIT | GL_LINE_BIT | GL_POINT_BIT | GL_CURRENT_BIT | GL_LIGHTING_BIT | GL_COLOR_BUFFER_BIT);
+diff --git a/wrap/gui/rubberband.h b/wrap/gui/rubberband.h
+index e73c25f..ef28518 100644
+--- a/wrap/gui/rubberband.h
++++ b/wrap/gui/rubberband.h
+@@ -32,7 +32,7 @@ first version, adapted from meshlab's editmeasure plugin
+ #define RUBBERBAND_H
+ 
+ #include <vcg/space/color4.h>
+-#include <QGLWidget>
++#include <QOpenGLWidget>
+ 
+ namespace vcg {
+ 
+@@ -72,7 +72,7 @@ public:
+ 
+     @param glw the GL widget.
+   */
+-  void Render(QGLWidget* glw);
++  void Render(QOpenGLWidget* glw);
+ 
+ 
+   /*!
+@@ -82,7 +82,7 @@ public:
+ 	@param AA the start point.
+ 	@param BB the end point.
+   */
+-  void RenderLine(QGLWidget* gla, Point3f AA, Point3f BB);
++  void RenderLine(QOpenGLWidget* gla, Point3f AA, Point3f BB);
+ 
+   /*!
+     @brief Set the current rubberband endpoint.

@@ -1,0 +1,56 @@
+diff --git a/wrap/qt/to_string.h b/wrap/qt/to_string.h
+index 670b19c..b52caff 100644
+--- a/wrap/qt/to_string.h
++++ b/wrap/qt/to_string.h
+@@ -5,22 +5,22 @@
+ 
+ inline QString toString( const vcg::Point4f& p ){
+   QString s;
+-  s.sprintf("%f %f %f %f", p[0], p[1], p[2], p[3]);
++  s = QString::asprintf("%f %f %f %f", p[0], p[1], p[2], p[3]);
+   return s;
+ }
+ inline QString toString( const vcg::Point3f& p ){
+   QString s;
+-  s.sprintf("%f %f %f", p[0], p[1], p[2]);
++  s = QString::asprintf("%f %f %f", p[0], p[1], p[2]);
+   return s;
+ }
+ inline QString toString( const vcg::Point2f& p ){
+   QString s;
+-  s.sprintf("%f %f", p[0], p[1]);
++  s = QString::asprintf("%f %f", p[0], p[1]);
+   return s;
+ }
+ inline QString toString( const vcg::Point2i& p ){
+   QString s;
+-  s.sprintf("%d %d", p[0], p[1]);
++  s = QString::asprintf("%d %d", p[0], p[1]);
+   return s;
+ }
+ inline QString toString(vcg::Matrix44f& m){
+diff --git a/wrap/qt/trackball.h b/wrap/qt/trackball.h
+index 866e698..5a755af 100644
+--- a/wrap/qt/trackball.h
++++ b/wrap/qt/trackball.h
+@@ -49,7 +49,7 @@ inline  vcg::Trackball::Button QT2VCG (Qt::MouseButton qtbt, Qt::KeyboardModifie
+ 
+   if (qtbt & Qt::LeftButton)	vcgbt |= vcg::Trackball::BUTTON_LEFT;
+   if (qtbt & Qt::RightButton)	vcgbt |= vcg::Trackball::BUTTON_RIGHT;
+-  if (qtbt & Qt::MidButton)		vcgbt |= vcg::Trackball::BUTTON_MIDDLE;
++  if (qtbt & Qt::MiddleButton)		vcgbt |= vcg::Trackball::BUTTON_MIDDLE;
+ 
+   if (modifiers & Qt::ShiftModifier)		vcgbt |= vcg::Trackball::KEY_SHIFT;
+   if (modifiers & Qt::ControlModifier)	vcgbt |= vcg::Trackball::KEY_CTRL;
+diff --git a/wrap/qt/trackball.h b/wrap/qt/trackball.h
+index 866e698..71990d5 100644
+--- a/wrap/qt/trackball.h
++++ b/wrap/qt/trackball.h
+@@ -24,6 +24,7 @@
+ #ifndef QT_TRACKBALL_H
+ #define QT_TRACKBALL_H
+ #include <wrap/qt/device_to_logical.h>
++#include <QMouseEvent>
+ 
+ /// Transforms the event coordintates (that are device independent)
+ /// into the expected framebuffer coordinates (e.g.in opengl pixels)

@@ -1,0 +1,26 @@
+diff --git a/wrap/dae/util_dae.h b/wrap/dae/util_dae.h
+index 431dd14..5f38b53 100644
+--- a/wrap/dae/util_dae.h
++++ b/wrap/dae/util_dae.h
+@@ -179,7 +179,7 @@ namespace io {
+ 			QDomNodeList list = srcnode.toElement().elementsByTagName(tag);
+ 			//assert(list.size() == 1);
+ 			QString nd = list.at(0).firstChild().nodeValue();
+-			res = nd.simplified().split(" ",QString::SkipEmptyParts);
++			res = nd.simplified().split(" ",Qt::SkipEmptyParts);
+             if(res.empty())
+                 {
+                     qDebug("Warning valueStringList returned and empty list. nothing inside element with tag '%s'", qPrintable(tag));
+diff --git a/wrap/qt/shot_qt.h b/wrap/qt/shot_qt.h
+index 2e0ecac..4a0f074 100644
+--- a/wrap/qt/shot_qt.h
++++ b/wrap/qt/shot_qt.h
+@@ -99,7 +99,7 @@ template <class ShotType>
+     shot.Extrinsics.SetTra(-tra);
+ 
+     vcg::Matrix44<ScalarType> rot;
+-    QStringList values =  attr.namedItem("SimRot").nodeValue().split(" ", QString::SkipEmptyParts);
++    QStringList values =  attr.namedItem("SimRot").nodeValue().split(" ", Qt::SkipEmptyParts);
+     for(int y = 0; y < 4; y++)
+       for(int x = 0; x < 4; x++)
+         rot[y][x] = values[x + 4*y].toDouble();
