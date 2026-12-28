@@ -1,0 +1,13 @@
+diff --git a/tests/dmabuf_stream.rs b/tests/dmabuf_stream.rs
+index f24b168..d47e14d 100644
+--- a/tests/dmabuf_stream.rs
++++ b/tests/dmabuf_stream.rs
+@@ -38,7 +38,7 @@ use xdg_desktop_portal_generic::{
+ const LINEAR: i64 = 0;
+ 
+ /// `DMA_BUF_IOCTL_SYNC`, `_IOW('b', 0, struct dma_buf_sync)`.
+-const DMA_BUF_IOCTL_SYNC: libc::c_ulong = 0x4008_6200;
++const DMA_BUF_IOCTL_SYNC: libc::Ioctl = 0x4008_6200;
+ const DMA_BUF_SYNC_READ: u64 = 1;
+ const DMA_BUF_SYNC_START: u64 = 0;
+ const DMA_BUF_SYNC_END: u64 = 4;

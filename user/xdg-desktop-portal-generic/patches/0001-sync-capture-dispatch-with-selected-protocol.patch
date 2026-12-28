@@ -1,0 +1,37 @@
+diff --git a/src/main.rs b/src/main.rs
+index 70cbe78..9c597a6 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -10,7 +10,12 @@ use xdg_desktop_portal_generic::{
+     PortalBackend,
+     pipewire::PipeWireManager,
+     services::{
+-        capture::{CapturePreference, create_capture_backend},
++        capture::{
++            CaptureDetector,
++            CapturePreference,
++            CaptureProtocol,
++            create_capture_backend,
++        },
+         clipboard::{ClipboardPreference, create_clipboard_backend},
+         input::{InputBackendConfig, create_input_backend},
+     },
+@@ -51,6 +56,18 @@ async fn main() -> Result<()> {
+         ));
+     }
+ 
++    // Keep the event loop's capture dispatch in sync with the protocol the
++    // backend factory will select below. The loop otherwise routes every
++    // capture to ext-image-copy-capture whenever it is advertised, even when
++    // wlr-screencopy was selected via env preference or compositor quirks.
++    let selected_capture = CaptureDetector::select(
++        &capture_prefs,
++        &CaptureDetector::detect(&protocols),
++    );
++    if matches!(selected_capture, Ok(CaptureProtocol::WlrScreencopy)) {
++        wayland.set_force_wlr_screencopy(true);
++    }
++
+     // InputCapture barrier-surface command channel, created before the event
+     // loop spawns -- the sender is only valid once wired in, and the
+     // WaylandConnection::spawn_event_loop* tuple shape can't grow another
