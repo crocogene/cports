@@ -1,0 +1,40 @@
+diff --git a/cmake/external/onnxruntime_external_deps.cmake b/cmake/external/onnxruntime_external_deps.cmake
+index 04c7a55..9b8ec50 100644
+--- a/cmake/external/onnxruntime_external_deps.cmake
++++ b/cmake/external/onnxruntime_external_deps.cmake
+@@ -379,7 +379,7 @@ if (CPUINFO_SUPPORTED)
+     if (onnxruntime_target_platform STREQUAL "ARM64EC" OR onnxruntime_target_platform STREQUAL "ARM64")
+       message(STATUS "Applying patches for Windows ARM64/ARM64EC in cpuinfo")
+       onnxruntime_fetchcontent_declare(
+-        pytorch_cpuinfo
++        cpuinfo
+         URL ${DEP_URL_pytorch_cpuinfo}
+         URL_HASH SHA1=${DEP_SHA1_pytorch_cpuinfo}
+         EXCLUDE_FROM_ALL
+@@ -394,7 +394,7 @@ if (CPUINFO_SUPPORTED)
+     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+       message(STATUS "Applying sysfs fallback patch for cpuinfo on Linux")
+       onnxruntime_fetchcontent_declare(
+-        pytorch_cpuinfo
++        cpuinfo
+         URL ${DEP_URL_pytorch_cpuinfo}
+         URL_HASH SHA1=${DEP_SHA1_pytorch_cpuinfo}
+         EXCLUDE_FROM_ALL
+@@ -407,7 +407,7 @@ if (CPUINFO_SUPPORTED)
+       )
+     else()
+       onnxruntime_fetchcontent_declare(
+-        pytorch_cpuinfo
++        cpuinfo
+         URL ${DEP_URL_pytorch_cpuinfo}
+         URL_HASH SHA1=${DEP_SHA1_pytorch_cpuinfo}
+         EXCLUDE_FROM_ALL
+@@ -417,7 +417,7 @@ if (CPUINFO_SUPPORTED)
+           ${PROJECT_SOURCE_DIR}/patches/cpuinfo/enable_deinit_refcounting.patch
+       )
+     endif()
+-    onnxruntime_fetchcontent_makeavailable(pytorch_cpuinfo)
++    onnxruntime_fetchcontent_makeavailable(cpuinfo)
+   endif()
+   if(TARGET cpuinfo::cpuinfo AND NOT TARGET cpuinfo)
+     message(STATUS "Aliasing cpuinfo::cpuinfo to cpuinfo")

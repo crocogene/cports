@@ -1,0 +1,40 @@
+diff --git a/onnxruntime/test/providers/cpu/text/string_normalizer_test.cc b/onnxruntime/test/providers/cpu/text/string_normalizer_test.cc
+index 229d239..13a78c1 100644
+--- a/onnxruntime/test/providers/cpu/text/string_normalizer_test.cc
++++ b/onnxruntime/test/providers/cpu/text/string_normalizer_test.cc
+@@ -142,7 +142,7 @@ TEST(ContribOpTest, StringNormalizerSensitiveFilterOutUpperWithLocale) {
+   // with german Eszett. Reason being, capital case for Eszett
+   // was introduced only recently into encodings
+   // and some platforms produce it, but others do not
+-#ifdef __wasm__
++#if defined(__wasm__) || !defined(__GLIBC__)
+                                      "MIT FREUNDLICHEN GRÜẞEN",
+ #else
+                                      "MIT FREUNDLICHEN GRÜßEN",
+@@ -183,7 +183,7 @@ TEST(ContribOpTest, StringNormalizerInsensitiveFilterOutUpperWithLocale) {
+   // with german Eszett (ß). Reason being, capital case for Eszett
+   // was introduced only recently into encodings
+   // and some platforms produce it, but others do not
+-#ifdef __wasm__
++#if defined(__wasm__) || !defined(__GLIBC__)
+                                      "MIT FREUNDLICHEN GRÜẞEN",
+ #else
+                                      "MIT FREUNDLICHEN GRÜßEN",
+@@ -329,7 +329,7 @@ TEST(ContribOpTest, StringNormalizerInsensitiveFilterUpperMultilingual) {
+   std::vector<std::string> output = {"ÉCOLE ÉLÉMENTAIRE",
+                                      "ПОНЕДЕЛЬНИК",
+   // Eszett behavior differs by platform
+-#ifdef __wasm__
++#if defined(__wasm__) || !defined(__GLIBC__)
+                                      "MIT FREUNDLICHEN GRÜẞEN"
+ #else
+                                      "MIT FREUNDLICHEN GRÜßEN"
+@@ -493,7 +493,7 @@ TEST(ContribOpTest, StringNormalizerInvalidLocale) {
+   std::vector<int64_t> dims{1};
+   std::vector<std::string> input{"hello"};
+   test.AddInput<std::string>("T", dims, input);
+-#ifdef __wasm__
++#if defined(__wasm__) || !defined(__GLIBC__)
+   test.AddOutput<std::string>("Y", dims, std::vector<std::string>{"HELLO"});
+   test.Run(OpTester::ExpectResult::kExpectSuccess);
+ #else

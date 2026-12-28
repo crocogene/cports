@@ -1,0 +1,56 @@
+diff --git a/onnxruntime/test/autoep/test_handle_leak.cc b/onnxruntime/test/autoep/test_handle_leak.cc
+index c3e9da7..875e1af 100644
+--- a/onnxruntime/test/autoep/test_handle_leak.cc
++++ b/onnxruntime/test/autoep/test_handle_leak.cc
+@@ -65,6 +65,11 @@ std::optional<bool> IsLibraryLoaded(const std::filesystem::path& library_path) {
+ // we copy the library to a temporary directory with a unique filename. This guarantees the copy
+ // has never been loaded, so we can reliably detect refcount leaks via IsLibraryLoaded.
+ TEST(OrtEpLibrary, RegisterUnregisterDoesNotLeakLibraryHandle) {
++#ifndef __GLIBC__
++  // musl implements dlclose() as a no-op, so unloaded libraries stay mapped
++  // and the handle-leak check cannot succeed; skip on non-glibc libcs.
++  GTEST_SKIP() << "dlclose is a no-op on musl; library handles are never released";
++#endif
+   const std::filesystem::path& original_library_path = Utils::example_ep_info.library_path;
+ 
+   // Use a unique registration name to avoid conflicts with other tests that may have
+diff --git a/onnxruntime/test/shared_lib/optional_provider_probe_test.cc b/onnxruntime/test/shared_lib/optional_provider_probe_test.cc
+index 95ef58b..08c917f 100644
+--- a/onnxruntime/test/shared_lib/optional_provider_probe_test.cc
++++ b/onnxruntime/test/shared_lib/optional_provider_probe_test.cc
+@@ -115,6 +115,11 @@ TEST_F(OptionalProviderProbeTest, SuccessfulProbeInitializesOnceAndCanReload) {
+ }
+ 
+ TEST_F(OptionalProviderProbeTest, PluginRegistrationInitializesOnceAndUnregisterUnloads) {
++#ifndef __GLIBC__
++  // musl's dlclose() is a no-op, so unload lifetime events never fire and
++  // retained probe images cannot be released; skip on non-glibc libcs.
++  GTEST_SKIP() << "dlclose is a no-op on musl; plugin unload cannot be observed";
++#endif
+   ASSERT_NO_FATAL_FAILURE(Install(ORT_OPTIONAL_PROBE_shared_LIBRARY, shared_path_));
+   ASSERT_NO_FATAL_FAILURE(Install(ORT_OPTIONAL_PROBE_plugin_LIBRARY, plugin_path_));
+   for (const size_t initial_size : {1U, 128U}) {
+@@ -139,6 +144,11 @@ TEST_F(OptionalProviderProbeTest, PluginRegistrationInitializesOnceAndUnregister
+ }
+ 
+ TEST_F(OptionalProviderProbeTest, FailedPluginLoadUnloadsRetainedProbe) {
++#ifndef __GLIBC__
++  // musl's dlclose() is a no-op, so unload lifetime events never fire and
++  // retained probe images cannot be released; skip on non-glibc libcs.
++  GTEST_SKIP() << "dlclose is a no-op on musl; plugin unload cannot be observed";
++#endif
+   ASSERT_NO_FATAL_FAILURE(Install(ORT_OPTIONAL_PROBE_shared_LIBRARY, shared_path_));
+   Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "plugin_failure_test"};
+ 
+@@ -158,6 +168,11 @@ TEST_F(OptionalProviderProbeTest, FailedPluginLoadUnloadsRetainedProbe) {
+ }
+ 
+ TEST_F(OptionalProviderProbeTest, RetainedPluginProbeCanRetryWithoutLeakingReferences) {
++#ifndef __GLIBC__
++  // musl's dlclose() is a no-op, so unload lifetime events never fire and
++  // retained probe images cannot be released; skip on non-glibc libcs.
++  GTEST_SKIP() << "dlclose is a no-op on musl; plugin unload cannot be observed";
++#endif
+   ASSERT_NO_FATAL_FAILURE(Install(ORT_OPTIONAL_PROBE_shared_LIBRARY, shared_path_));
+   ASSERT_NO_FATAL_FAILURE(Install(ORT_OPTIONAL_PROBE_plugin_LIBRARY, plugin_path_));
+   const ScopedEnvironmentVariables events{EnvVarMap{{"ORT_TEST_PLUGIN_LIFETIME_EVENTS", "_"}}};
