@@ -1,0 +1,13 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 41b9524..a861ee5 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -55,7 +55,7 @@ else()
+ 	add_compile_options(-Wall -pedantic)
+ endif()
+ 
+-ADD_LIBRARY(corto STATIC ${LIB_SOURCES} ${LIB_HEADERS})
++ADD_LIBRARY(corto SHARED ${LIB_SOURCES} ${LIB_HEADERS})
+ 
+ target_include_directories(corto PUBLIC 
+ 	$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> 
