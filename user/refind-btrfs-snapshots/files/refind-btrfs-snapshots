@@ -1,0 +1,5 @@
+type = process
+command = /usr/bin/refind-btrfs-snapshots generate -g -y
+depends-on = local.target
+restart = false
+logfile = /var/log/refind-btrfs-snapshots.log
