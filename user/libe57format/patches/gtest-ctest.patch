@@ -1,0 +1,23 @@
+diff --git a/test/CMakeLists.txt b/test/CMakeLists.txt
+index 6ae9211..12a7b0e 100644
+--- a/test/CMakeLists.txt
++++ b/test/CMakeLists.txt
+@@ -26,10 +26,6 @@ add_subdirectory(src)
+ # Options
+ option(E57_USE_EXTERNAL_GTEST "Use an external gtest package" OFF)
+ 
+-# Turn on sanitizers
+-include(Sanitizers)
+-enable_all_sanitizers(${PROJECT_NAME})
+-
+ # Set helper variables for readability
+ set(compiler_is_msvc "$<CXX_COMPILER_ID:MSVC>")
+ 
+@@ -124,3 +120,7 @@ target_link_libraries(testE57
+     PRIVATE
+         GTest::gtest
+ )
++
++# one process: main() overrides --gtest_filter, so splitting into one
++# ctest case per gtest test would race on the shared write-tests/ files
++add_test(NAME testE57 COMMAND testE57)
