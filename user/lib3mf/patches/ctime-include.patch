@@ -1,0 +1,26 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index eca1795..6c0bb31 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -31,7 +31,8 @@ if(buildcache_program)
+ endif()
+ 
+ set(CMAKE_INSTALL_BINDIR bin CACHE PATH "directory for installing binary files")
+-set(CMAKE_INSTALL_LIBDIR lib CACHE PATH "directory for installing library files")
++# force a relative libdir; a stale cache entry can otherwise point into the build tree
++set(CMAKE_INSTALL_LIBDIR lib)
+ set(CMAKE_INSTALL_INCLUDEDIR include CACHE PATH "directory for installing header files")
+ 
+ # Build lib3mf as shared by default, but do not implicitly switch third-party
+diff --git a/Source/Common/Platform/NMR_Time.cpp b/Source/Common/Platform/NMR_Time.cpp
+index 2a815cf..1f6a2dc 100644
+--- a/Source/Common/Platform/NMR_Time.cpp
++++ b/Source/Common/Platform/NMR_Time.cpp
+@@ -30,6 +30,7 @@ NMR_Time.cpp implements platform dependent time functions
+ 
+ --*/
+ 
++#include <time.h>
+ #include "Common/Platform/NMR_Time.h"
+ #include "Common/NMR_Exception.h"
+ 
