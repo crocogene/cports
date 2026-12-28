@@ -1,0 +1,96 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2ebde9e..4098b62 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1,39 +1,48 @@
+-cmake_minimum_required(VERSION 2.8)
+-project(vtkOpenCTM)
++cmake_minimum_required(VERSION 3.10)
++project(OpenCTM VERSION 1.0.3 LANGUAGES C)
+ 
+-FIND_PACKAGE(VTK REQUIRED)
+-INCLUDE(${VTK_USE_FILE})
+-
+-INCLUDE_DIRECTORIES(lib)
+-INCLUDE_DIRECTORIES(lib/liblzma)
+-INCLUDE_DIRECTORIES(tools/rply)
+-INCLUDE_DIRECTORIES(tools/tinyxml)
+-
+-AUX_SOURCE_DIRECTORY(lib ctm)
+-AUX_SOURCE_DIRECTORY(lib/liblzma lzma)
+-AUX_SOURCE_DIRECTORY(tools/rply rply)
+-AUX_SOURCE_DIRECTORY(tools/tinyxml tinyxml)
++set(OPENCTM_SOURCES
++	lib/openctm.c
++	lib/stream.c
++	lib/compressRAW.c
++	lib/compressMG1.c
++	lib/compressMG2.c
++	lib/liblzma/Alloc.c
++	lib/liblzma/LzFind.c
++	lib/liblzma/LzmaDec.c
++	lib/liblzma/LzmaEnc.c
++	lib/liblzma/LzmaLib.c
++)
+ 
+-ADD_DEFINITIONS (-D VTKINCLUDED)
++add_library(OpenCTM SHARED ${OPENCTM_SOURCES})
++set_target_properties(OpenCTM PROPERTIES
++	OUTPUT_NAME openctm
++	C_STANDARD 99
++	C_STANDARD_REQUIRED ON
++)
++target_compile_definitions(OpenCTM PRIVATE OPENCTM_BUILD LZMA_PREFIX_CTM)
++target_include_directories(OpenCTM
++	PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/lib> $<INSTALL_INTERFACE:include>
++	PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib/liblzma
++)
++if(NOT WIN32)
++	target_link_libraries(OpenCTM PRIVATE m)
++endif()
+ 
+-ADD_EXECUTABLE(mesh2ctm
+-	tools/ctmconv.cpp
+-	tools/convoptions.cpp
+-	tools/systimer.cpp
+-	tools/mesh.cpp
+-	tools/meshio.cpp
+-	tools/ctm.cpp
+-	tools/meshio.cpp
+-	tools/ply.cpp
+-	tools/stl.cpp
+-	tools/3ds.cpp
+-	tools/dae.cpp
+-	tools/lwo.cpp
+-	tools/obj.cpp
+-	tools/off.cpp
+-	tools/wrl.cpp
+-	tools/common.cpp
+-	${ctm} ${lzma} ${rply} ${tinyxml}
++install(TARGETS OpenCTM EXPORT OpenCTMTargets LIBRARY DESTINATION lib)
++install(FILES lib/openctm.h lib/openctmpp.h DESTINATION include)
++install(EXPORT OpenCTMTargets
++	NAMESPACE OpenCTM::
++	DESTINATION lib/cmake/OpenCTM
++	FILE OpenCTMTargets.cmake
+ )
+-TARGET_LINK_LIBRARIES(mesh2ctm ${VTK_LIBRARIES})
+ 
++include(CMakePackageConfigHelpers)
++configure_package_config_file(
++	${CMAKE_CURRENT_SOURCE_DIR}/OpenCTMConfig.cmake.in
++	${CMAKE_CURRENT_BINARY_DIR}/OpenCTMConfig.cmake
++	INSTALL_DESTINATION lib/cmake/OpenCTM
++)
++install(FILES ${CMAKE_CURRENT_BINARY_DIR}/OpenCTMConfig.cmake
++	DESTINATION lib/cmake/OpenCTM
++)
+diff --git a/OpenCTMConfig.cmake.in b/OpenCTMConfig.cmake.in
+new file mode 100644
+index 0000000..f8c844f
+--- /dev/null
++++ b/OpenCTMConfig.cmake.in
+@@ -0,0 +1,3 @@
++@PACKAGE_INIT@
++
++include("${CMAKE_CURRENT_LIST_DIR}/OpenCTMTargets.cmake")
