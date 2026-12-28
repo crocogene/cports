@@ -1,0 +1,297 @@
+diff --git a/src/arm/linux/init.c b/src/arm/linux/init.c
+index 48c9f4a050412220b5c817814b643fc4850c7626..cb3170f279474ee344dd61480eab2831f2d027b9 100644
+--- a/src/arm/linux/init.c
++++ b/src/arm/linux/init.c
+@@ -1001,3 +1001,43 @@ cleanup:
+ 	free(linux_cpu_to_core_map);
+ 	free(linux_cpu_to_uarch_index_map);
+ }
++
++void cpuinfo_arm_linux_deinit(void) {
++	free(cpuinfo_processors);
++	cpuinfo_processors = NULL;
++	cpuinfo_processors_count = 0;
++
++	free(cpuinfo_cores);
++	cpuinfo_cores = NULL;
++	cpuinfo_cores_count = 0;
++
++	free(cpuinfo_clusters);
++	cpuinfo_clusters = NULL;
++	cpuinfo_clusters_count = 0;
++
++	/* cpuinfo_packages points to static storage (&package) — do not free */
++	cpuinfo_packages = NULL;
++	cpuinfo_packages_count = 0;
++
++	free(cpuinfo_uarchs);
++	cpuinfo_uarchs = NULL;
++	cpuinfo_uarchs_count = 0;
++
++	for (int lvl = 0; lvl < cpuinfo_cache_level_max; ++lvl) {
++		free(cpuinfo_cache[lvl]);
++		cpuinfo_cache[lvl] = NULL;
++		cpuinfo_cache_count[lvl] = 0;
++	}
++	cpuinfo_max_cache_size = 0;
++
++	free(cpuinfo_linux_cpu_to_processor_map);
++	cpuinfo_linux_cpu_to_processor_map = NULL;
++
++	free(cpuinfo_linux_cpu_to_core_map);
++	cpuinfo_linux_cpu_to_core_map = NULL;
++
++	free((void*)cpuinfo_linux_cpu_to_uarch_index_map);
++	cpuinfo_linux_cpu_to_uarch_index_map = NULL;
++
++	cpuinfo_linux_cpu_max = 0;
++}
+diff --git a/src/cpuinfo/internal-api.h b/src/cpuinfo/internal-api.h
+index d84b26a89cfc38e726216688e490f50799f31455..9c1588872da413535f2fb68fb96d6106b420ac49 100644
+--- a/src/cpuinfo/internal-api.h
++++ b/src/cpuinfo/internal-api.h
+@@ -45,6 +45,9 @@ extern CPUINFO_INTERNAL struct cpuinfo_uarch_info cpuinfo_global_uarch;
+ extern CPUINFO_INTERNAL uint32_t cpuinfo_linux_cpu_max;
+ extern CPUINFO_INTERNAL const struct cpuinfo_processor** cpuinfo_linux_cpu_to_processor_map;
+ extern CPUINFO_INTERNAL const struct cpuinfo_core** cpuinfo_linux_cpu_to_core_map;
++#if CPUINFO_ARCH_ARM || CPUINFO_ARCH_ARM64 || CPUINFO_ARCH_RISCV32 || CPUINFO_ARCH_RISCV64
++extern CPUINFO_INTERNAL const uint32_t* cpuinfo_linux_cpu_to_uarch_index_map;
++#endif
+ #endif
+ 
+ CPUINFO_PRIVATE void cpuinfo_x86_mach_init(void);
+@@ -62,6 +65,23 @@ CPUINFO_PRIVATE void cpuinfo_arm_linux_init(void);
+ CPUINFO_PRIVATE void cpuinfo_riscv_linux_init(void);
+ CPUINFO_PRIVATE void cpuinfo_emscripten_init(void);
+ 
++/* Platform-specific deinitialization functions.
++ * Each frees the globals allocated by its corresponding init function. */
++CPUINFO_PRIVATE void cpuinfo_x86_mach_deinit(void);
++CPUINFO_PRIVATE void cpuinfo_x86_linux_deinit(void);
++CPUINFO_PRIVATE void cpuinfo_x86_freebsd_deinit(void);
++#if defined(_WIN32) || defined(__CYGWIN__)
++#if CPUINFO_ARCH_ARM64
++CPUINFO_PRIVATE BOOL CALLBACK cpuinfo_arm_windows_deinit(PINIT_ONCE init_once, PVOID parameter, PVOID* context);
++#else
++CPUINFO_PRIVATE BOOL CALLBACK cpuinfo_x86_windows_deinit(PINIT_ONCE init_once, PVOID parameter, PVOID* context);
++#endif
++#endif
++CPUINFO_PRIVATE void cpuinfo_arm_mach_deinit(void);
++CPUINFO_PRIVATE void cpuinfo_arm_linux_deinit(void);
++CPUINFO_PRIVATE void cpuinfo_riscv_linux_deinit(void);
++CPUINFO_PRIVATE void cpuinfo_emscripten_deinit(void);
++
+ CPUINFO_PRIVATE uint32_t cpuinfo_compute_max_cache_size(const struct cpuinfo_processor* processor);
+ 
+ typedef void (*cpuinfo_processor_callback)(uint32_t);
+diff --git a/src/init.c b/src/init.c
+index 81d5721c446f363cefcbb39d52507a2c07298c35..e3cd9217a9acfc9615f97a1aa6bb66d96f373910 100644
+--- a/src/init.c
++++ b/src/init.c
+@@ -13,55 +13,98 @@
+ #endif
+ 
+ #if defined(_WIN32) || defined(__CYGWIN__)
+-static INIT_ONCE init_guard = INIT_ONCE_STATIC_INIT;
++static SRWLOCK cpuinfo_lifecycle_lock = SRWLOCK_INIT;
++#define CPUINFO_LIFECYCLE_LOCK() AcquireSRWLockExclusive(&cpuinfo_lifecycle_lock)
++#define CPUINFO_LIFECYCLE_UNLOCK() ReleaseSRWLockExclusive(&cpuinfo_lifecycle_lock)
+ #elif !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+-static pthread_once_t init_guard = PTHREAD_ONCE_INIT;
++static pthread_mutex_t cpuinfo_lifecycle_lock = PTHREAD_MUTEX_INITIALIZER;
++#define CPUINFO_LIFECYCLE_LOCK() pthread_mutex_lock(&cpuinfo_lifecycle_lock)
++#define CPUINFO_LIFECYCLE_UNLOCK() pthread_mutex_unlock(&cpuinfo_lifecycle_lock)
+ #else
+-static bool init_guard = false;
++/* Single-threaded build (e.g. Emscripten without pthreads): no lock needed. */
++#define CPUINFO_LIFECYCLE_LOCK() \
++	do {                     \
++	} while (0)
++#define CPUINFO_LIFECYCLE_UNLOCK() \
++	do {                       \
++	} while (0)
+ #endif
++static unsigned int cpuinfo_init_refcount = 0;
+ 
+ bool CPUINFO_ABI cpuinfo_initialize(void) {
++	CPUINFO_LIFECYCLE_LOCK();
++	if (cpuinfo_init_refcount == 0) {
+ #if CPUINFO_ARCH_X86 || CPUINFO_ARCH_X86_64
+ #if defined(__MACH__) && defined(__APPLE__)
+-	pthread_once(&init_guard, &cpuinfo_x86_mach_init);
++		cpuinfo_x86_mach_init();
+ #elif defined(__FreeBSD__)
+-	pthread_once(&init_guard, &cpuinfo_x86_freebsd_init);
++		cpuinfo_x86_freebsd_init();
+ #elif defined(__linux__)
+-	pthread_once(&init_guard, &cpuinfo_x86_linux_init);
++		cpuinfo_x86_linux_init();
+ #elif defined(_WIN32) || defined(__CYGWIN__)
+-	InitOnceExecuteOnce(&init_guard, &cpuinfo_x86_windows_init, NULL, NULL);
++		cpuinfo_x86_windows_init(NULL, NULL, NULL);
+ #else
+-	cpuinfo_log_error("operating system is not supported in cpuinfo");
++		cpuinfo_log_error("operating system is not supported in cpuinfo");
+ #endif
+ #elif CPUINFO_ARCH_ARM || CPUINFO_ARCH_ARM64
+ #if defined(__linux__)
+-	pthread_once(&init_guard, &cpuinfo_arm_linux_init);
++		cpuinfo_arm_linux_init();
+ #elif defined(__MACH__) && defined(__APPLE__)
+-	pthread_once(&init_guard, &cpuinfo_arm_mach_init);
++		cpuinfo_arm_mach_init();
+ #elif defined(_WIN32)
+-	InitOnceExecuteOnce(&init_guard, &cpuinfo_arm_windows_init, NULL, NULL);
++		cpuinfo_arm_windows_init(NULL, NULL, NULL);
+ #else
+-	cpuinfo_log_error("operating system is not supported in cpuinfo");
++		cpuinfo_log_error("operating system is not supported in cpuinfo");
+ #endif
+ #elif CPUINFO_ARCH_RISCV32 || CPUINFO_ARCH_RISCV64
+ #if defined(__linux__)
+-	pthread_once(&init_guard, &cpuinfo_riscv_linux_init);
++		cpuinfo_riscv_linux_init();
+ #else
+-	cpuinfo_log_error("operating system is not supported in cpuinfo");
++		cpuinfo_log_error("operating system is not supported in cpuinfo");
+ #endif
+ #elif CPUINFO_ARCH_ASMJS || CPUINFO_ARCH_WASM || CPUINFO_ARCH_WASMSIMD
+-#if defined(__EMSCRIPTEN_PTHREADS__)
+-	pthread_once(&init_guard, &cpuinfo_emscripten_init);
+-#else
+-	if (!init_guard) {
+ 		cpuinfo_emscripten_init();
+-	}
+-	init_guard = true;
+-#endif
+ #else
+-	cpuinfo_log_error("processor architecture is not supported in cpuinfo");
++		cpuinfo_log_error("processor architecture is not supported in cpuinfo");
+ #endif
+-	return cpuinfo_is_initialized;
++	}
++	if (cpuinfo_is_initialized) {
++		cpuinfo_init_refcount++;
++	}
++	const bool initialized = cpuinfo_is_initialized;
++	CPUINFO_LIFECYCLE_UNLOCK();
++	return initialized;
+ }
+ 
+-void CPUINFO_ABI cpuinfo_deinitialize(void) {}
++void CPUINFO_ABI cpuinfo_deinitialize(void) {
++	CPUINFO_LIFECYCLE_LOCK();
++	if (cpuinfo_init_refcount != 0 && --cpuinfo_init_refcount == 0) {
++		cpuinfo_is_initialized = false;
++#if CPUINFO_ARCH_X86 || CPUINFO_ARCH_X86_64
++#if defined(__MACH__) && defined(__APPLE__)
++		cpuinfo_x86_mach_deinit();
++#elif defined(__FreeBSD__)
++		cpuinfo_x86_freebsd_deinit();
++#elif defined(__linux__)
++		cpuinfo_x86_linux_deinit();
++#elif defined(_WIN32) || defined(__CYGWIN__)
++		cpuinfo_x86_windows_deinit(NULL, NULL, NULL);
++#endif
++#elif CPUINFO_ARCH_ARM || CPUINFO_ARCH_ARM64
++#if defined(__linux__)
++		cpuinfo_arm_linux_deinit();
++#elif defined(__MACH__) && defined(__APPLE__)
++		cpuinfo_arm_mach_deinit();
++#elif defined(_WIN32)
++		cpuinfo_arm_windows_deinit(NULL, NULL, NULL);
++#endif
++#elif CPUINFO_ARCH_RISCV32 || CPUINFO_ARCH_RISCV64
++#if defined(__linux__)
++		cpuinfo_riscv_linux_deinit();
++#endif
++#elif CPUINFO_ARCH_ASMJS || CPUINFO_ARCH_WASM || CPUINFO_ARCH_WASMSIMD
++		cpuinfo_emscripten_deinit();
++#endif
++	}
++	CPUINFO_LIFECYCLE_UNLOCK();
++}
+diff --git a/src/riscv/linux/init.c b/src/riscv/linux/init.c
+index 45168c7e66b80e7f8a712a6afe7bab379a07b95b..3da8c3ffd59f02bebb0193b832d67ddf0841cab3 100644
+--- a/src/riscv/linux/init.c
++++ b/src/riscv/linux/init.c
+@@ -618,3 +618,36 @@ cleanup:
+ 	free(linux_cpu_to_core_map);
+ 	free(linux_cpu_to_uarch_index_map);
+ }
++
++void cpuinfo_riscv_linux_deinit(void) {
++	free(cpuinfo_processors);
++	cpuinfo_processors = NULL;
++	cpuinfo_processors_count = 0;
++
++	free(cpuinfo_cores);
++	cpuinfo_cores = NULL;
++	cpuinfo_cores_count = 0;
++
++	free(cpuinfo_clusters);
++	cpuinfo_clusters = NULL;
++	cpuinfo_clusters_count = 0;
++
++	free(cpuinfo_packages);
++	cpuinfo_packages = NULL;
++	cpuinfo_packages_count = 0;
++
++	free(cpuinfo_uarchs);
++	cpuinfo_uarchs = NULL;
++	cpuinfo_uarchs_count = 0;
++
++	free(cpuinfo_linux_cpu_to_processor_map);
++	cpuinfo_linux_cpu_to_processor_map = NULL;
++
++	free(cpuinfo_linux_cpu_to_core_map);
++	cpuinfo_linux_cpu_to_core_map = NULL;
++
++	free((void*)cpuinfo_linux_cpu_to_uarch_index_map);
++	cpuinfo_linux_cpu_to_uarch_index_map = NULL;
++
++	cpuinfo_linux_cpu_max = 0;
++}
+diff --git a/src/x86/linux/init.c b/src/x86/linux/init.c
+index d2b2d47514c8cc75b502c78b1d1176ae49fe3304..62e1187e0631b791c378d23963d63e10095a12be 100644
+--- a/src/x86/linux/init.c
++++ b/src/x86/linux/init.c
+@@ -676,3 +676,38 @@ cleanup:
+ 	free(linux_cpu_to_processor_map);
+ 	free(linux_cpu_to_core_map);
+ }
++
++void cpuinfo_x86_linux_deinit(void) {
++	free(cpuinfo_processors);
++	cpuinfo_processors = NULL;
++	cpuinfo_processors_count = 0;
++
++	free(cpuinfo_cores);
++	cpuinfo_cores = NULL;
++	cpuinfo_cores_count = 0;
++
++	free(cpuinfo_clusters);
++	cpuinfo_clusters = NULL;
++	cpuinfo_clusters_count = 0;
++
++	free(cpuinfo_packages);
++	cpuinfo_packages = NULL;
++	cpuinfo_packages_count = 0;
++
++	for (int lvl = 0; lvl < cpuinfo_cache_level_max; ++lvl) {
++		free(cpuinfo_cache[lvl]);
++		cpuinfo_cache[lvl] = NULL;
++		cpuinfo_cache_count[lvl] = 0;
++	}
++	cpuinfo_max_cache_size = 0;
++
++	free(cpuinfo_linux_cpu_to_processor_map);
++	cpuinfo_linux_cpu_to_processor_map = NULL;
++
++	free(cpuinfo_linux_cpu_to_core_map);
++	cpuinfo_linux_cpu_to_core_map = NULL;
++
++	cpuinfo_linux_cpu_max = 0;
++
++	cpuinfo_global_uarch = (struct cpuinfo_uarch_info){0};
++}
