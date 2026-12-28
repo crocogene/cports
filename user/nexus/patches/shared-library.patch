@@ -1,0 +1,13 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index fb42c5b..6f5e469 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -58,7 +58,7 @@ set(SOURCES
+ 	nxszip/meshdecoder.cpp
+ )
+ 
+-add_library(nexus STATIC
++add_library(nexus SHARED
+ 	${SOURCES} ${HEADERS})
+ 
+ target_include_directories(nexus PUBLIC
