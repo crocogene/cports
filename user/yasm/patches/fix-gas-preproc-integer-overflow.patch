@@ -1,0 +1,36 @@
+--- a/modules/preprocs/gas/gas-preproc.c
++++ b/modules/preprocs/gas/gas-preproc.c
+@@ -354,10 +354,10 @@
+ 
+     if (isdigit(c)) {
+         int char_index = 0;
+-        int value = 0;
++        unsigned long value = 0;
+ 
+         do {
+-            value = value*10 + (c - '0');
++            value = value*10 + (unsigned long)(c - '0');
+             char_index++;
+             next_char(pp);
+             c = get_char(pp);
+@@ -367,9 +367,9 @@
+                 /* Hex notation. */
+                 while (ishex(c)) {
+                     if (isdigit(c)) {
+-                        value = (value << 4) | (c - '0');
++                        value = (value << 4) | (unsigned long)(c - '0');
+                     } else {
+-                        value = (value << 4) | (tolower(c) - 'a' + 0xa);
++                        value = (value << 4) | (unsigned long)(tolower(c) - 'a' + 0xa);
+                     }
+                     next_char(pp);
+                     c = get_char(pp);
+@@ -381,7 +381,7 @@
+         if (tokval->t_integer) {
+             yasm_intnum_destroy(tokval->t_integer);
+         }
+-        tokval->t_integer = yasm_intnum_create_int(value);
++        tokval->t_integer = yasm_intnum_create_uint(value);
+         return tokval->t_type = TOKEN_NUM;
+     }
+ 
