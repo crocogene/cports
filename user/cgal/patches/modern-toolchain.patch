@@ -1,0 +1,85 @@
+diff --git a/Stream_support/test/Stream_support/test_STL.cpp b/Stream_support/test/Stream_support/test_STL.cpp
+index 705ea72..e7c9800 100644
+--- a/Stream_support/test/Stream_support/test_STL.cpp
++++ b/Stream_support/test/Stream_support/test_STL.cpp
+@@ -50,11 +50,11 @@ void further_tests()
+   // bunch of types to test
+   typedef std::array<double, 3>                                       Point_type_1;
+   typedef CGAL::Exact_predicates_exact_constructions_kernel::Point_3  Point_type_2;
+-  typedef std::basic_string<double>                                   Point_type_3;
++  typedef std::vector<double>                                         Point_type_3;
+ 
+   typedef std::array<int, 3>                                          Polygon_type_1;
+   typedef std::vector<int>                                            Polygon_type_2;
+-  typedef std::basic_string<int>                                      Polygon_type_3;
++  typedef std::vector<int>                                            Polygon_type_3;
+ 
+   read<Point_type_1, Polygon_type_1>("data/cube.stl", 8, 12, true);
+   read<Point_type_1, Polygon_type_2>("data/triangle.stl", 3, 1);
+diff --git a/Surface_mesh_simplification/include/CGAL/Surface_mesh_simplification/internal/Edge_collapse.h b/Surface_mesh_simplification/include/CGAL/Surface_mesh_simplification/internal/Edge_collapse.h
+index a662b4c..57032dc 100644
+--- a/Surface_mesh_simplification/include/CGAL/Surface_mesh_simplification/internal/Edge_collapse.h
++++ b/Surface_mesh_simplification/include/CGAL/Surface_mesh_simplification/internal/Edge_collapse.h
+@@ -22,6 +22,7 @@
+ #include <CGAL/use.h>
+ 
+ #include <boost/scoped_array.hpp>
++#include <memory>
+ 
+ namespace CGAL {
+ namespace Surface_mesh_simplification {
+@@ -393,7 +394,7 @@ private:
+ private:
+   Edge_data_array m_edge_data;
+ 
+-  boost::scoped_ptr<PQ> mPQ;
++  std::unique_ptr<PQ> mPQ;
+ 
+   size_type m_initial_edge_count;
+   size_type m_current_edge_count;
+diff --git a/Triangulation_3/test/Triangulation_3/test_regular_remove_3.cpp b/Triangulation_3/test/Triangulation_3/test_regular_remove_3.cpp
+index f37bb09..be03903 100644
+--- a/Triangulation_3/test/Triangulation_3/test_regular_remove_3.cpp
++++ b/Triangulation_3/test/Triangulation_3/test_regular_remove_3.cpp
+@@ -222,7 +222,7 @@ public:
+ // Inserts number points in the triangulation and the multiset, using PI as the
+ // point generator.
+ template < class PI >
+-void insert (Cls &T, point_set &points, int number)
++void insert_points (Cls &T, point_set &points, int number)
+ {
+     int i = 1;
+     for (PI pi (number), pend; pi != pend; ++pi, ++i) {
+@@ -345,28 +345,28 @@ int main(int argc, char **argv)
+     std::cout << " test dimension 0" << std::endl;
+     randgen.seed(seed0);
+ 
+-    insert<point_iterator_0> (T, points, 10);
++    insert_points<point_iterator_0> (T, points, 10);
+     dim_jump (T, Point (0, 0, 1), 0);
+     remove (T, points, 10);
+ 
+     std::cout << " test dimension 1" << std::endl;
+     randgen.seed(seed1);
+ 
+-    insert<point_iterator_1> (T, points, 20);
++    insert_points<point_iterator_1> (T, points, 20);
+     dim_jump (T, Point (0, 0, 1), 1);
+     remove (T, points, 20);
+ 
+     std::cout << " test dimension 2" << std::endl;
+     randgen.seed(seed2);
+ 
+-    insert<point_iterator_2> (T, points, 100);
++    insert_points<point_iterator_2> (T, points, 100);
+     dim_jump (T, Point (0, 0, 1), 2);
+     remove (T, points, 100);
+ 
+     std::cout << " test dimension 3" << std::endl;
+     randgen.seed(seed3);
+ 
+-    insert<point_iterator_3> (T, points, 500);
++    insert_points<point_iterator_3> (T, points, 500);
+     assert(T.dimension() == 3);
+     remove (T, points, 500);
+ 
