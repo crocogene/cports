@@ -1,0 +1,22 @@
+--- a/src/operations/permission_jobs.cpp
++++ b/src/operations/permission_jobs.cpp
+@@ -8,5 +8,6 @@
+ #include <format>
+ #include <map>
++#include <string>
+ #include <string_view>
+ #include <sys/stat.h>
+ #include <unistd.h>
+@@ -87,9 +87,10 @@
+     }
+     target->validate();
+     if (!token.cancelled() && (owner != before.st_uid || group != before.st_gid)) {
++      const auto fdPath = "/proc/self/fd/" + std::to_string(target->fd.get());
+       if (::fchownat(
+-              target->fd.get(), "", owner == before.st_uid ? static_cast<uid_t>(-1) : owner,
+-              group == before.st_gid ? static_cast<gid_t>(-1) : group, AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW
++              AT_FDCWD, fdPath.c_str(), owner == before.st_uid ? static_cast<uid_t>(-1) : owner,
++              group == before.st_gid ? static_cast<gid_t>(-1) : group, 0
+           )
+           != 0) {
+         throwErrno(errno);

@@ -1,0 +1,42 @@
+--- a/src/fs/background_job.cpp
++++ b/src/fs/background_job.cpp
+@@ -3,6 +3,7 @@
+ #include "fs/gio_ptr.h"
+ 
+ #include <gio/gio.h>
++#include <pthread.h>
+ 
+ void luciole::detail::runInThread(std::move_only_function<void()> work, std::move_only_function<void()> done) {
+   struct Request {
+@@ -23,10 +24,30 @@
+     delete static_cast<Request*>(data);
+   });
+   g_task_run_in_thread(task.get(), [](GTask* task, gpointer, gpointer data, GCancellable*) {
+-    {
++    // musl's default pthread stack (~128 KiB) overflows in archive decoding, so
++    // run the actual work on a pthread with a generous stack. GTask still owns
++    // completion delivery on the main context, exactly as upstream expects.
++    pthread_attr_t attr;
++    pthread_attr_init(&attr);
++    pthread_attr_setstacksize(&attr, 16 * 1024 * 1024);
++    pthread_t thread;
++    if (pthread_create(
++            &thread, &attr,
++            [](void* raw) -> void* {
++              auto* request = static_cast<Request*>(raw);
++              auto work = std::move(request->work);
++              work();
++              return nullptr;
++            },
++            data
++        )
++        == 0) {
++      pthread_join(thread, nullptr);
++    } else {
+       auto work = std::move(static_cast<Request*>(data)->work);
+       work();
+     }
++    pthread_attr_destroy(&attr);
+     g_task_return_boolean(task, TRUE);
+   });
+ }

@@ -1,0 +1,24 @@
+--- a/src/fs/posix_fd.cpp
++++ b/src/fs/posix_fd.cpp
+@@ -4,6 +4,7 @@
+ #include "i18n/i18n.h"
+ 
+ #include <cerrno>
++#include <cstdio>
+ #include <fcntl.h>
+ #include <linux/fs.h>
+ #include <linux/magic.h>
+@@ -102,11 +103,11 @@
+ }
+ 
+ int luciole::renameNoReplace(int fromDir, const char* from, int toDir, const char* to) {
+-  return static_cast<int>(::syscall(SYS_renameat2, fromDir, from, toDir, to, RENAME_NOREPLACE));
++  return ::renameat2(fromDir, from, toDir, to, RENAME_NOREPLACE);
+ }
+ 
+ int luciole::renameExchange(int fromDir, const char* from, int toDir, const char* to) {
+-  return static_cast<int>(::syscall(SYS_renameat2, fromDir, from, toDir, to, RENAME_EXCHANGE));
++  return ::renameat2(fromDir, from, toDir, to, RENAME_EXCHANGE);
+ }
+ 
+ bool luciole::sameRenamedRevision(const struct stat& before, const struct stat& after, bool exchanged) {

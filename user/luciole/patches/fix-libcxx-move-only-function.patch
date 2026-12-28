@@ -1,0 +1,122 @@
+diff --git a/compat/move_only_function.h b/compat/move_only_function.h
+new file mode 100644
+--- /dev/null
++++ b/compat/move_only_function.h
+@@ -0,0 +1,104 @@
++#pragma once
++
++// libc++ 23 lacks std::move_only_function and the C++20 atomic<shared_ptr<T>>
++// specialization, both used by upstream. Provide minimal drop-ins.
++#include <atomic>
++#include <functional>
++#include <memory>
++#include <mutex>
++#include <type_traits>
++#include <utility>
++
++namespace std {
++
++template <typename Signature>
++class move_only_function;
++
++template <typename R, typename... Args>
++class move_only_function<R(Args...)> {
++  struct Concept {
++    virtual ~Concept() = default;
++    virtual R invoke(Args&&... args) = 0;
++  };
++
++  template <typename F>
++  struct Model final : Concept {
++    F fn;
++
++    template <typename G>
++    explicit Model(G&& g) : fn(std::forward<G>(g)) {}
++
++    R invoke(Args&&... args) override {
++      if constexpr (is_void_v<R>) {
++        std::invoke(fn, std::forward<Args>(args)...);
++      } else {
++        return std::invoke(fn, std::forward<Args>(args)...);
++      }
++    }
++  };
++
++  unique_ptr<Concept> impl_;
++
++public:
++  move_only_function() noexcept = default;
++  move_only_function(nullptr_t) noexcept {}
++
++  template <typename F>
++    requires(
++        !is_same_v<decay_t<F>, move_only_function>
++        && !is_same_v<decay_t<F>, nullptr_t>
++        && is_invocable_r_v<R, decay_t<F>&, Args...>
++    )
++  move_only_function(F&& fn)
++      : impl_(make_unique<Model<decay_t<F>>>(std::forward<F>(fn))) {}
++
++  move_only_function(move_only_function&&) noexcept = default;
++  move_only_function& operator=(move_only_function&&) noexcept = default;
++  move_only_function& operator=(nullptr_t) noexcept {
++    impl_.reset();
++    return *this;
++  }
++
++  explicit operator bool() const noexcept {
++    return static_cast<bool>(impl_);
++  }
++
++  R operator()(Args... args) {
++    if constexpr (is_void_v<R>) {
++      impl_->invoke(std::forward<Args>(args)...);
++    } else {
++      return impl_->invoke(std::forward<Args>(args)...);
++    }
++  }
++};
++
++template <typename T>
++class atomic<shared_ptr<T>> {
++  mutable mutex mtx_;
++  shared_ptr<T> value_;
++
++public:
++  atomic() = default;
++  atomic(shared_ptr<T> desired) : value_(std::move(desired)) {}
++  atomic(const atomic&) = delete;
++  atomic& operator=(const atomic&) = delete;
++
++  void store(shared_ptr<T> desired, memory_order = memory_order_seq_cst) noexcept {
++    lock_guard<mutex> lock(mtx_);
++    value_ = std::move(desired);
++  }
++
++  shared_ptr<T> load(memory_order = memory_order_seq_cst) const noexcept {
++    lock_guard<mutex> lock(mtx_);
++    return value_;
++  }
++
++  shared_ptr<T> exchange(shared_ptr<T> desired, memory_order = memory_order_seq_cst) noexcept {
++    lock_guard<mutex> lock(mtx_);
++    auto old = value_;
++    value_ = std::move(desired);
++    return old;
++  }
++};
++
++} // namespace std
+--- a/meson.build
++++ b/meson.build
+@@ -52,6 +52,10 @@
+ if cpp.get_define('_LIBCPP_VERSION', prefix: '#include <version>') != ''
+   add_project_arguments('-fexperimental-library', language: 'cpp')
+   add_project_link_arguments('-lc++experimental', language: 'cpp')
++  add_project_arguments(
++    '-include', meson.current_source_dir() / 'compat/move_only_function.h',
++    language: 'cpp',
++  )
+ endif
+ 
+ # Recent GLib headers use __COUNTER__, which clang 23 rejects as a C2y extension under

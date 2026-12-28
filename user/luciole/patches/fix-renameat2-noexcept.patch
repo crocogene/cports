@@ -1,0 +1,32 @@
+--- a/tests/rename_flags_unsupported.cpp
++++ b/tests/rename_flags_unsupported.cpp
+@@ -30,26 +30,11 @@
+ 
+ } // namespace
+ 
+-extern "C" long syscall(long sysno, ...) noexcept(noexcept(::syscall(0))) {
+-  va_list list;
+-  va_start(list, sysno);
+-  std::array<long, 6> args{};
+-  for (auto& arg : args) {
+-    arg = va_arg(list, long);
+-  }
+-  va_end(list);
+-  if (sysno == SYS_renameat2 && args[4] != 0) {
+-    errno = flaggedRenameError(static_cast<int>(args[0]), static_cast<int>(args[2]));
+-    return -1;
+-  }
+-  static const auto real = reinterpret_cast<decltype(&::syscall)>(dlsym(RTLD_NEXT, "syscall"));
+-  return real(sysno, args[0], args[1], args[2], args[3], args[4], args[5]);
+-}
+-
+-extern "C" int renameat2(int oldfd, const char* _old, int newfd, const char* _new, unsigned int flags) noexcept {
++extern "C" int renameat2(int oldfd, const char* _old, int newfd, const char* _new, unsigned int flags) {
+   if (flags != 0) {
+     errno = flaggedRenameError(oldfd, newfd);
+     return -1;
+   }
+-  return renameat(oldfd, _old, newfd, _new);
++  static const auto real = reinterpret_cast<decltype(&::renameat2)>(dlsym(RTLD_NEXT, "renameat2"));
++  return real(oldfd, _old, newfd, _new, flags);
+ }
