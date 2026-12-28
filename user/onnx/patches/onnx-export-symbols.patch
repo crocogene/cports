@@ -1,0 +1,8 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6f1d569..fe13d22 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -566,3 +566,2 @@ add_subdirectory(onnx)
+ add_dependencies(onnx onnx_proto)
+-set_target_properties(onnx PROPERTIES CXX_VISIBILITY_PRESET hidden)
+ add_onnx_global_defines(onnx)

@@ -1,0 +1,14 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6f1d569..a5559ff 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -647,7 +647,8 @@ if(ONNX_INSTALL)
+   install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/onnx
+           DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+           FILES_MATCHING
+-          PATTERN "*.h")
++          PATTERN "*.h"
++          PATTERN "*.proto")
+ endif()
+ 
+ configure_file(
