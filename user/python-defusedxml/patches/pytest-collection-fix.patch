@@ -1,0 +1,20 @@
+diff --git a/tests.py b/tests.py
+index 2ce1ef6..05a51bb 100644
+--- a/tests.py
++++ b/tests.py
+@@ -64,6 +64,7 @@ os.environ["ftp_proxy"] = os.environ["http_proxy"]
+ 
+ 
+ class DefusedTestCase(unittest.TestCase):
++    __test__ = False
+     content_binary = False
+ 
+     xml_dtd = os.path.join(HERE, "xmltestdata", "dtd.xml")
+@@ -86,6 +87,7 @@ class DefusedTestCase(unittest.TestCase):
+ 
+ 
+ class BaseTests(DefusedTestCase):
++    __test__ = False
+     module = None
+     dtd_external_ref = False
+ 
