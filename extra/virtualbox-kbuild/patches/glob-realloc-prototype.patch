@@ -1,0 +1,26 @@
+diff --git a/src/kmk/glob/glob.c b/src/kmk/glob/glob.c
+index 98827cd..c59f5ca 100644
+--- a/src/kmk/glob/glob.c
++++ b/src/kmk/glob/glob.c
+@@ -196,17 +196,13 @@ __inline
+ static void *
+ my_realloc (void *p, unsigned int n)
+ #  else
+-static char *
+-my_realloc (p, n)
+-     char *p;
+-     unsigned int n;
++static void *
++my_realloc (void *p, size_t n)
+ #  endif
+ {
+-  /* These casts are the for sake of the broken Ultrix compiler,
+-     which warns of illegal pointer combinations otherwise.  */
+   if (p == NULL)
+-    return (char *) malloc (n);
+-  return (char *) realloc (p, n);
++    return malloc (n);
++  return realloc (p, n);
+ }
+ # define	realloc	my_realloc
+ # endif /* __SASC */

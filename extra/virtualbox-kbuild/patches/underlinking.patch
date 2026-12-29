@@ -1,0 +1,13 @@
+diff --git a/src/kmk/Makefile.kmk b/src/kmk/Makefile.kmk
+index 5ebbc84..f31e84b 100644
+--- a/src/kmk/Makefile.kmk
++++ b/src/kmk/Makefile.kmk
+@@ -315,6 +315,8 @@ endif
+ #kmk_DEFS.win    += DEBUG_STDOUT_CLOSE_ISSUE
+ kmk_SOURCES.win += ../lib/msc_buffered_printf.c
+ 
++kmk_LIBS.linux = pthread
++
+ kmk_DEFS.freebsd.x86 = CONFIG_WITHOUT_THREADS
+ 
+ #kmk_LIBS.solaris = malloc
