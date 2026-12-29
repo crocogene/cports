@@ -1,0 +1,76 @@
+--- a/tools/bind_dev_nodes.sh
++++ b/tools/bind_dev_nodes.sh
+@@ -68,19 +68,26 @@
+         END { exit !(n == 1 && dev != "" && mnt == dev " " root) }' /proc/self/mountinfo 2>/dev/null
+ }
+ 
++# Chimera's stat(1) (chimerautils) lacks GNU -c; use -l and convert major:minor to hex.
++stat_dev() {
++    local dev
++    dev=$(stat -Ll "$1" | awk '{print $5}') || return 1
++    printf '%x:%x' "${dev%,*}" "${dev#*,}"
++}
++
+ bind_one() {
+     local src="$1"
+     local dst="$2"
+     [ -c "$src" ] || return "$SELECTIVE"
+     local src_dev
+-    src_dev=$(stat -Lc '%t:%T' "$src") || return 1
++    src_dev=$(stat_dev "$src") || return 1
+     if [ -L "$dst" ]; then
+         # Always replace symlinks with real bind mounts: nvidia-ctk cdi generate skips symlinks (#158).
+         rm -f "$dst" || return 1
+     fi
+     if mountpoint -q "$dst" 2>/dev/null; then
+         local dst_dev
+-        dst_dev=$(stat -Lc '%t:%T' "$dst" 2>/dev/null || true)
++        dst_dev=$(stat_dev "$dst" 2>/dev/null || true)
+         # A mount with the source's device number still opens the live device, stale or not: keep it rather
+         # than unmount it and risk leaving the alias offline if the new bind fails.
+         if [ "$dst_dev" = "$src_dev" ]; then
+@@ -186,7 +193,7 @@
+         echo "NOTE: DeviceFile policy absent or mode=0; created ${dst} at 0:0/0600 (manual/udev provisioning required for non-root access)." >&2
+     fi
+     # Explicit || return 1 keeps fail-closed semantics even when called via || record_alias_failure.
+-    chown --no-dereference "${target_uid}:${target_gid}" "$dst" || return 1
++    chown -h "${target_uid}:${target_gid}" "$dst" || return 1
+     chmod "$target_mode" "$dst" || return 1
+ }
+ 
+@@ -199,7 +206,7 @@
+     local minor="$2"
+     local hex_minor
+     hex_minor=$(printf '%x' "$minor")
+-    if [ ! -L "$dst" ] && [ -c "$dst" ] && [ "$(stat -Lc '%t:%T' "$dst" 2>/dev/null || true)" = "c3:${hex_minor}" ]; then
++    if [ ! -L "$dst" ] && [ -c "$dst" ] && [ "$(stat_dev "$dst" 2>/dev/null || true)" = "c3:${hex_minor}" ]; then
+         return 0
+     fi
+     ensure_devnode_policy_loaded || return 1
+@@ -207,7 +214,8 @@
+         umount "$dst" || return 1
+     fi
+     rm -f "$dst" || return 1
+-    mknod -m 0000 "$dst" c 195 "$minor" || return 1
++    mknod "$dst" c 195 "$minor" || return 1
++    chmod 000 "$dst" || return 1
+     if ! apply_devnode_policy_new "$dst"; then
+         rm -f "$dst" || true
+         return 1
+@@ -359,14 +367,14 @@
+                     rm -f "$cap_node"
+                 fi
+                 if [ -c "$cap_node" ]; then
+-                    cur_dev=$(stat -Lc '%t:%T' "$cap_node" 2>/dev/null || true)
++                    cur_dev=$(stat_dev "$cap_node" 2>/dev/null || true)
+                     want_dev=$(printf '%x:%x' "$caps_major" "$minor")
+                     if [ "$cur_dev" != "$want_dev" ]; then
+                         rm -f "$cap_node"
+                     fi
+                 fi
+                 if [ ! -c "$cap_node" ]; then
+-                    mknod -m "$cap_mode" "$cap_node" c "$caps_major" "$minor"
++                    mknod "$cap_node" c "$caps_major" "$minor"
+                 fi
+                 chmod "$cap_mode" "$cap_node"
+             done
