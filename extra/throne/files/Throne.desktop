@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Throne
+GenericName=Throne
+Comment=Proxy configuration manager (ex-Nekoray)
+Exec=Throne -appdata
+Icon=throne
+Terminal=false
+Type=Application
+Categories=Network;
