@@ -1,0 +1,28 @@
+loff_t is exposed by glibc headers only.  musl provides just the
+kernel-side __kernel_loff_t (and aliases loff_t to off_t as a macro
+under _GNU_SOURCE, which must be undone first).  Typedef loff_t from
+<linux/types.h> on non-glibc for the copy_file_range syscall.
+
+--- a/src/VBox/Runtime/r3/linux/RTFileCopyPartEx-linux.cpp
++++ b/src/VBox/Runtime/r3/linux/RTFileCopyPartEx-linux.cpp
+@@ -49,6 +49,20 @@
+ #include <unistd.h>
+ #include <sys/syscall.h>
+ 
++/*
++ * The copy_file_range syscall takes loff_t offsets.  glibc exposes loff_t
++ * through its headers; musl and other non-glibc libcs only provide the
++ * kernel side type __kernel_loff_t (musl additionally aliases loff_t to
++ * off_t as a macro under _GNU_SOURCE, which must be undone first).
++ */
++#if !defined(__GLIBC__)
++# ifdef loff_t
++#  undef loff_t
++# endif
++# include <linux/types.h>
++typedef __kernel_loff_t loff_t;
++#endif
++
+ #ifndef __NR_copy_file_range
+ # if defined(RT_ARCH_X86)
+ #  define __NR_copy_file_range      377

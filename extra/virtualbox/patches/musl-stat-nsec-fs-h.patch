@@ -1,0 +1,25 @@
+musl always provides the POSIX.1-2008 st_atim/st_mtim/st_ctim
+members; the HAVE_STAT_TIMESPEC_BRIEF vs HAVE_STAT_NSEC choice was
+keyed on glibc's __USE_MISC.  Select by libc instead.
+
+--- a/src/VBox/Runtime/include/internal/fs.h
++++ b/src/VBox/Runtime/include/internal/fs.h
+@@ -70,10 +70,15 @@
+ #endif /* RT_OS_WINDOWS */
+ 
+ #ifdef RT_OS_LINUX
+-# ifdef __USE_MISC
+-#  define HAVE_STAT_TIMESPEC_BRIEF
++# if defined(__GLIBC__)
++#  ifdef __USE_MISC
++#   define HAVE_STAT_TIMESPEC_BRIEF
++#  else
++#   define HAVE_STAT_NSEC
++#  endif
+ # else
+-#  define HAVE_STAT_NSEC
++   /* musl and other non-glibc libcs always provide POSIX.2008 st_atim */
++#  define HAVE_STAT_TIMESPEC_BRIEF
+ # endif
+ #endif
+ 

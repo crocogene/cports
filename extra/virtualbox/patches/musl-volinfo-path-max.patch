@@ -1,0 +1,13 @@
+PATH_MAX is not leaked transitively on musl; include <limits.h>
+explicitly in VBoxVolInfo.
+
+--- a/src/VBox/Main/src-helper-apps/VBoxVolInfo/VBoxVolInfo.cpp
++++ b/src/VBox/Main/src-helper-apps/VBoxVolInfo/VBoxVolInfo.cpp
+@@ -32,6 +32,7 @@
+ *********************************************************************************************************************************/
+ #include <dirent.h>
+ #include <stdio.h>
++#include <limits.h> /* PATH_MAX; not leaked transitively on musl */
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ #include <unistd.h>

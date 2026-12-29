@@ -1,0 +1,832 @@
+Add explicit includes for the QtCore file-IO classes used across the
+GUI frontend: QFile, QFileInfo, QDir, QTextStream, QUrl and friends.
+
+GUI translation units never included most of these headers directly:
+up to Qt 6.12.0 every machine-window TU pulled <QFileIconProvider> in
+(src/globals/UIIconPool.h), and qfileiconprovider.h still leaked
+<QtCore/qfileinfo.h> (which in turn includes <QtCore/qfile.h>), so
+QFile and QFileInfo were visible everywhere.  Qt 6.12.1 removed the
+leak (qfileiconprovider.h and qabstractfileiconprovider.h no longer
+include qfileinfo.h), and every frontend file using these classes
+without an explicit include stopped compiling:
+
+  VBoxAboutDlg.cpp:154:13: error: use of undeclared identifier 'QFile'
+
+Found with a mechanical audit over the whole frontend: for each of the
+QtCore IO classes, add its header wherever the class is used and not
+already (directly) included.  Purely mechanical, no behavior change.
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/VBoxAboutDlg.cpp b/src/VBox/Frontends/VirtualBox/src/VBoxAboutDlg.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/VBoxAboutDlg.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/VBoxAboutDlg.cpp
+@@ -33,6 +33,7 @@
+ #include <QPushButton>
+ #include <QVBoxLayout>
+ #include <QWindow>
++#include <QFile>
+ 
+ /* GUI includes: */
+ #include "QIDialogButtonBox.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/activity/vmactivity/UIVMActivityMonitor.cpp b/src/VBox/Frontends/VirtualBox/src/activity/vmactivity/UIVMActivityMonitor.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/activity/vmactivity/UIVMActivityMonitor.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/activity/vmactivity/UIVMActivityMonitor.cpp
+@@ -38,6 +38,8 @@
+ #include <QToolTip>
+ #include <QXmlStreamReader>
+ #include <QTimer>
++#include <QFile>
++#include <QTextStream>
+ 
+ /* GUI includes: */
+ #include "QIFileDialog.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/extensions/QIFileDialog.cpp b/src/VBox/Frontends/VirtualBox/src/extensions/QIFileDialog.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/extensions/QIFileDialog.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/extensions/QIFileDialog.cpp
+@@ -31,6 +31,8 @@
+ #endif
+ 
+ /* GUI includes: */
++#include <QDir>
++#include <QFileInfo>
+ #include "QIFileDialog.h"
+ #include "UIModalWindowManager.h"
+ 
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/extensions/QIProcess.cpp b/src/VBox/Frontends/VirtualBox/src/extensions/QIProcess.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/extensions/QIProcess.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/extensions/QIProcess.cpp
+@@ -26,6 +26,7 @@
+  */
+ 
+ /* GUI includes: */
++#include <QProcess>
+ #include "QIProcess.h"
+ 
+ /* External includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/extensions/QIRichTextLabel.h b/src/VBox/Frontends/VirtualBox/src/extensions/QIRichTextLabel.h
+--- a/src/VBox/Frontends/VirtualBox/src/extensions/QIRichTextLabel.h
++++ b/src/VBox/Frontends/VirtualBox/src/extensions/QIRichTextLabel.h
+@@ -33,6 +33,7 @@
+ 
+ /* Qt includes: */
+ #include <QTextBrowser>
++#include <QUrl>
+ 
+ /* GUI includes: */
+ #include "UILibraryDefs.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/extradata/UIExtraDataManager.cpp b/src/VBox/Frontends/VirtualBox/src/extradata/UIExtraDataManager.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/extradata/UIExtraDataManager.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/extradata/UIExtraDataManager.cpp
+@@ -27,6 +27,8 @@
+ 
+ /* Qt includes: */
+ #include <QApplication>
++#include <QDir>
++#include <QFile>
+ #include <QFontDatabase>
+ #include <QMetaEnum>
+ #include <QMutex>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/globals/UICommon.cpp b/src/VBox/Frontends/VirtualBox/src/globals/UICommon.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/globals/UICommon.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/globals/UICommon.cpp
+@@ -29,11 +29,15 @@
+ #include <QApplication>
+ #include <QDesktopServices>
+ #include <QDir>
++#include <QFile>
++#include <QFileInfo>
+ #include <QLocale>
+ #include <QSessionManager>
++#include <QSettings>
+ #include <QSpinBox>
+ #include <QStandardPaths>
+ #include <QStyleOptionSpinBox>
++#include <QTextStream>
+ #include <QThread>
+ #include <QUrl>
+ #ifdef VBOX_WS_WIN
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/globals/UICommon.h b/src/VBox/Frontends/VirtualBox/src/globals/UICommon.h
+--- a/src/VBox/Frontends/VirtualBox/src/globals/UICommon.h
++++ b/src/VBox/Frontends/VirtualBox/src/globals/UICommon.h
+@@ -33,6 +33,7 @@
+ 
+ /* Qt includes: */
+ #include <QObject>
++#include <QUrl>
+ #include <QUuid>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/globals/UIDetailsGenerator.cpp b/src/VBox/Frontends/VirtualBox/src/globals/UIDetailsGenerator.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/globals/UIDetailsGenerator.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/globals/UIDetailsGenerator.cpp
+@@ -28,6 +28,7 @@
+ /* Qt includes: */
+ #include <QApplication>
+ #include <QDir>
++#include <QFileInfo>
+ #include <QRegularExpression>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/globals/UIFileSystemModel.cpp b/src/VBox/Frontends/VirtualBox/src/globals/UIFileSystemModel.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/globals/UIFileSystemModel.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/globals/UIFileSystemModel.cpp
+@@ -27,6 +27,7 @@
+ 
+ /* Qt includes: */
+ #include <QApplication>
++#include <QDataStream>
+ #include <QDateTime>
+ #include <QHeaderView>
+ #include <QIODevice>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/globals/UIIconPool.h b/src/VBox/Frontends/VirtualBox/src/globals/UIIconPool.h
+--- a/src/VBox/Frontends/VirtualBox/src/globals/UIIconPool.h
++++ b/src/VBox/Frontends/VirtualBox/src/globals/UIIconPool.h
+@@ -36,6 +36,7 @@
+ #include <QIcon>
+ #include <QPixmap>
+ #include <QHash>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "UILibraryDefs.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerHostTable.cpp b/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerHostTable.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerHostTable.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerHostTable.cpp
+@@ -29,6 +29,7 @@
+ #include <QAction>
+ #include <QDateTime>
+ #include <QDir>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "QILabel.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerHostTable.h b/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerHostTable.h
+--- a/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerHostTable.h
++++ b/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerHostTable.h
+@@ -33,6 +33,7 @@
+ 
+ /* Qt includes: */
+ #include <QFileDevice>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "UIFileManagerTable.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerTable.h b/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerTable.h
+--- a/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerTable.h
++++ b/src/VBox/Frontends/VirtualBox/src/guestctrl/UIFileManagerTable.h
+@@ -32,6 +32,7 @@
+ #endif
+ 
+ /* Qt includes: */
++#include <QFileInfo>
+ #include <QItemSelectionModel>
+ #include <QMutex>
+ #include <QTableView>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserDialog.cpp b/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserDialog.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserDialog.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserDialog.cpp
+@@ -26,6 +26,8 @@
+  */
+ 
+ /* Qt includes: */
++#include <QDir>
++#include <QFile>
+ #include <QFileInfo>
+ #include <QLabel>
+ #include <QMenuBar>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserWidget.cpp b/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserWidget.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserWidget.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserWidget.cpp
+@@ -46,6 +46,8 @@
+ #include <QSplitter>
+ #include <QVBoxLayout>
+ #include <QWidgetAction>
++#include <QFile>
++#include <QUrl>
+ 
+ /* GUI includes: */
+ #include "QITabWidget.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserWidget.h b/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserWidget.h
+--- a/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserWidget.h
++++ b/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpBrowserWidget.h
+@@ -32,6 +32,7 @@
+ #endif
+ 
+ /* Qt includes: */
++#include <QUrl>
+ #include <QWidget>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpViewer.cpp b/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpViewer.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpViewer.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpViewer.cpp
+@@ -45,6 +45,8 @@
+ #include <QScrollBar>
+ #include <QTextBlock>
+ #include <QWidgetAction>
++#include <QFileInfo>
++#include <QUrl>
+ #ifdef RT_OS_SOLARIS
+ # include <QFontDatabase>
+ #endif
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpViewer.h b/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpViewer.h
+--- a/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpViewer.h
++++ b/src/VBox/Frontends/VirtualBox/src/helpbrowser/UIHelpViewer.h
+@@ -33,6 +33,7 @@
+ 
+ /* Qt includes: */
+ #include <QTextBrowser>
++#include <QUrl>
+ 
+ /* GUI includes: */
+ #include "UILibraryDefs.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/logviewer/UIVMLogViewerWidget.cpp b/src/VBox/Frontends/VirtualBox/src/logviewer/UIVMLogViewerWidget.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/logviewer/UIVMLogViewerWidget.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/logviewer/UIVMLogViewerWidget.cpp
+@@ -42,6 +42,8 @@
+ #include <QTabBar>
+ #include <QTextBlock>
+ #include <QVBoxLayout>
++#include <QFile>
++#include <QFileInfo>
+ #ifdef RT_OS_SOLARIS
+ # include <QFontDatabase>
+ #endif
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/manager/UIHomePane.h b/src/VBox/Frontends/VirtualBox/src/manager/UIHomePane.h
+--- a/src/VBox/Frontends/VirtualBox/src/manager/UIHomePane.h
++++ b/src/VBox/Frontends/VirtualBox/src/manager/UIHomePane.h
+@@ -34,6 +34,7 @@
+ /* Qt includes: */
+ #include <QIcon>
+ #include <QMap>
++#include <QUrl>
+ #include <QWidget>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/manager/UIVirtualBoxManager.cpp b/src/VBox/Frontends/VirtualBox/src/manager/UIVirtualBoxManager.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/manager/UIVirtualBoxManager.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/manager/UIVirtualBoxManager.cpp
+@@ -29,7 +29,9 @@
+ #include <QActionGroup>
+ #include <QApplication>
+ #include <QClipboard>
++#include <QDir>
+ #include <QFile>
++#include <QFileInfo>
+ #include <QFontDatabase>
+ #include <QGuiApplication>
+ #include <QMenuBar>
+@@ -38,6 +40,7 @@
+ #include <QStandardPaths>
+ #include <QStatusBar>
+ #include <QStyle>
++#include <QUrl>
+ #include <QVBoxLayout>
+ #include <QWindow>
+ #ifndef VBOX_WS_WIN
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/medium/UIFDCreationDialog.cpp b/src/VBox/Frontends/VirtualBox/src/medium/UIFDCreationDialog.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/medium/UIFDCreationDialog.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/medium/UIFDCreationDialog.cpp
+@@ -28,6 +28,7 @@
+ /* Qt includes */
+ #include <QCheckBox>
+ #include <QDir>
++#include <QFileInfo>
+ #include <QGridLayout>
+ #include <QLabel>
+ #include <QPushButton>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/medium/UIMedium.cpp b/src/VBox/Frontends/VirtualBox/src/medium/UIMedium.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/medium/UIMedium.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/medium/UIMedium.cpp
+@@ -28,6 +28,7 @@
+ /* Qt includes: */
+ #include <QApplication>
+ #include <QDir>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "UIConverter.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/medium/UIMediumDetailsWidget.cpp b/src/VBox/Frontends/VirtualBox/src/medium/UIMediumDetailsWidget.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/medium/UIMediumDetailsWidget.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/medium/UIMediumDetailsWidget.cpp
+@@ -28,6 +28,8 @@
+ /* Qt includes: */
+ #include <QApplication>
+ #include <QComboBox>
++#include <QDir>
++#include <QFileInfo>
+ #include <QLabel>
+ #include <QPushButton>
+ #include <QSlider>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/medium/UIMediumItem.cpp b/src/VBox/Frontends/VirtualBox/src/medium/UIMediumItem.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/medium/UIMediumItem.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/medium/UIMediumItem.cpp
+@@ -28,6 +28,7 @@
+ /* Qt includes: */
+ #include <QApplication>
+ #include <QDir>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "QIFileDialog.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/medium/UIMediumTools.cpp b/src/VBox/Frontends/VirtualBox/src/medium/UIMediumTools.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/medium/UIMediumTools.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/medium/UIMediumTools.cpp
+@@ -28,6 +28,8 @@
+ /* Qt includes: */
+ #include <QApplication>
+ #include <QDir>
++#include <QFile>
++#include <QFileInfo>
+ #include <QMenu>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoContentBrowser.cpp b/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoContentBrowser.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoContentBrowser.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoContentBrowser.cpp
+@@ -38,6 +38,8 @@
+ #include <QLabel>
+ #include <QTableView>
+ #include <QTextStream>
++#include <QDataStream>
++#include <QFile>
+ 
+ /* GUI includes: */
+ #include "QIToolBar.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoContentBrowser.h b/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoContentBrowser.h
+--- a/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoContentBrowser.h
++++ b/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoContentBrowser.h
+@@ -32,6 +32,7 @@
+ #endif
+ 
+ /* GUI includes: */
++#include <QFileInfo>
+ #include "UIActionPool.h"
+ 
+ /* Qt includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoCreator.cpp b/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoCreator.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoCreator.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/medium/viso/UIVisoCreator.cpp
+@@ -28,6 +28,9 @@
+ /* Qt includes: */
+ #include <QApplication>
+ #include <QCheckBox>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
+ #include <QGridLayout>
+ #include <QGroupBox>
+ #include <QMenuBar>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UIDownloader.cpp b/src/VBox/Frontends/VirtualBox/src/networking/UIDownloader.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UIDownloader.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UIDownloader.cpp
+@@ -26,6 +26,7 @@
+  */
+ 
+ /* GUI includes: */
++#include <QUrl>
+ #include "VBoxUtils.h"
+ #include "UIDownloader.h"
+ #include "UIMessageCenter.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderExtensionPack.cpp b/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderExtensionPack.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderExtensionPack.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderExtensionPack.cpp
+@@ -28,6 +28,7 @@
+ /* Qt includes: */
+ #include <QDir>
+ #include <QFile>
++#include <QFileInfo>
+ #include <QRegularExpression>
+ #include <QVariant>
+ 
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderGuestAdditions.cpp b/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderGuestAdditions.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderGuestAdditions.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderGuestAdditions.cpp
+@@ -28,6 +28,7 @@
+ /* Qt includes: */
+ #include <QDir>
+ #include <QFile>
++#include <QFileInfo>
+ #include <QRegularExpression>
+ #include <QVariant>
+ 
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderUserManual.cpp b/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderUserManual.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderUserManual.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UIDownloaderUserManual.cpp
+@@ -28,6 +28,7 @@
+ /* Qt includes: */
+ #include <QDir>
+ #include <QFile>
++#include <QFileInfo>
+ #include <QVariant>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UINetworkCustomer.cpp b/src/VBox/Frontends/VirtualBox/src/networking/UINetworkCustomer.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UINetworkCustomer.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UINetworkCustomer.cpp
+@@ -26,6 +26,7 @@
+  */
+ 
+ /* GUI includes: */
++#include <QUrl>
+ #include "UINetworkCustomer.h"
+ #include "UINetworkRequestManager.h"
+ 
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UINetworkReply.cpp b/src/VBox/Frontends/VirtualBox/src/networking/UINetworkReply.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UINetworkReply.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UINetworkReply.cpp
+@@ -31,6 +31,7 @@
+ #include <QThread>
+ #include <QVector>
+ #include <QVariant>
++#include <QUrl>
+ 
+ /* GUI includes: */
+ #include "UILoggingDefs.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequest.cpp b/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequest.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequest.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequest.cpp
+@@ -26,6 +26,7 @@
+  */
+ 
+ /* Qt includes: */
++#include <QUrl>
+ #include <QVariant>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequest.h b/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequest.h
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequest.h
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequest.h
+@@ -34,6 +34,7 @@
+ /* Qt includes: */
+ #include <QObject>
+ #include <QPointer>
++#include <QUrl>
+ 
+ /* GUI inludes: */
+ #include "UILibraryDefs.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequestManager.h b/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequestManager.h
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequestManager.h
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UINetworkRequestManager.h
+@@ -33,6 +33,7 @@
+ 
+ /* Qt includes: */
+ #include <QObject>
++#include <QUrl>
+ #include <QUuid>
+ 
+ /* GUI inludes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UINewVersionChecker.h b/src/VBox/Frontends/VirtualBox/src/networking/UINewVersionChecker.h
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UINewVersionChecker.h
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UINewVersionChecker.h
+@@ -32,6 +32,7 @@
+ #endif
+ 
+ /* GUI includes: */
++#include <QUrl>
+ #include "UILibraryDefs.h"
+ #include "UINetworkCustomer.h"
+ 
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/networking/UIUpdateManager.cpp b/src/VBox/Frontends/VirtualBox/src/networking/UIUpdateManager.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/networking/UIUpdateManager.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/networking/UIUpdateManager.cpp
+@@ -27,6 +27,7 @@
+ 
+ /* Qt includes: */
+ #include <QDir>
++#include <QFile>
+ #include <QTimer>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/platform/nix/UIDesktopServices_nix.cpp b/src/VBox/Frontends/VirtualBox/src/platform/nix/UIDesktopServices_nix.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/platform/nix/UIDesktopServices_nix.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/platform/nix/UIDesktopServices_nix.cpp
+@@ -26,6 +26,7 @@
+  */
+ 
+ /* VBox includes */
++#include <QFileInfo>
+ #include "UIDesktopServices.h"
+ 
+ /* Qt includes */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/platform/win/UIDesktopServices_win.cpp b/src/VBox/Frontends/VirtualBox/src/platform/win/UIDesktopServices_win.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/platform/win/UIDesktopServices_win.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/platform/win/UIDesktopServices_win.cpp
+@@ -26,6 +26,7 @@
+  */
+ 
+ /* VBox includes */
++#include <QFileInfo>
+ #include "UIDesktopServices.h"
+ 
+ /* Qt includes */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/runtime/UIBootFailureDialog.cpp b/src/VBox/Frontends/VirtualBox/src/runtime/UIBootFailureDialog.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/runtime/UIBootFailureDialog.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/runtime/UIBootFailureDialog.cpp
+@@ -34,6 +34,7 @@
+ #include <QMenuBar>
+ #include <QVBoxLayout>
+ #include <QPushButton>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "QIDialogButtonBox.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/runtime/UIDnDHandler.cpp b/src/VBox/Frontends/VirtualBox/src/runtime/UIDnDHandler.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/runtime/UIDnDHandler.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/runtime/UIDnDHandler.cpp
+@@ -28,8 +28,10 @@
+ /* Qt includes: */
+ #include <QApplication>
+ #include <QDrag>
++#include <QFile>
+ #include <QKeyEvent>
+ #include <QStringList>
++#include <QTextStream>
+ #include <QTimer>
+ #include <QUrl>
+ #include <QWidget>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineLogic.cpp b/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineLogic.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineLogic.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineLogic.cpp
+@@ -31,6 +31,7 @@
+ #include <QDateTime>
+ #include <QDir>
+ #include <QEventLoop>
++#include <QFile>
+ #include <QFileInfo>
+ #include <QImageWriter>
+ #include <QPainter>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/settings/editors/UIStorageSettingsEditor.cpp b/src/VBox/Frontends/VirtualBox/src/settings/editors/UIStorageSettingsEditor.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/settings/editors/UIStorageSettingsEditor.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/settings/editors/UIStorageSettingsEditor.cpp
+@@ -46,6 +46,8 @@
+ #include <QSpinBox>
+ #include <QStackedWidget>
+ #include <QVBoxLayout>
++#include <QFile>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "QILabel.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/settings/global/UIGlobalSettingsProxy.cpp b/src/VBox/Frontends/VirtualBox/src/settings/global/UIGlobalSettingsProxy.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/settings/global/UIGlobalSettingsProxy.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/settings/global/UIGlobalSettingsProxy.cpp
+@@ -26,6 +26,7 @@
+  */
+ 
+ /* Qt includes: */
++#include <QUrl>
+ #include <QVBoxLayout>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/snapshots/UISnapshotDetailsWidget.cpp b/src/VBox/Frontends/VirtualBox/src/snapshots/UISnapshotDetailsWidget.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/snapshots/UISnapshotDetailsWidget.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/snapshots/UISnapshotDetailsWidget.cpp
+@@ -42,6 +42,8 @@
+ #include <QTextBrowser>
+ #include <QVBoxLayout>
+ #include <QWindow>
++#include <QFileInfo>
++#include <QUrl>
+ 
+ /* GUI includes: */
+ #include "QIDialogButtonBox.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/snapshots/UISnapshotDetailsWidget.h b/src/VBox/Frontends/VirtualBox/src/snapshots/UISnapshotDetailsWidget.h
+--- a/src/VBox/Frontends/VirtualBox/src/snapshots/UISnapshotDetailsWidget.h
++++ b/src/VBox/Frontends/VirtualBox/src/snapshots/UISnapshotDetailsWidget.h
+@@ -32,6 +32,7 @@
+ #endif
+ 
+ /* Qt includes: */
++#include <QUrl>
+ #include <QWidget>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/softkeyboard/UISoftKeyboard.cpp b/src/VBox/Frontends/VirtualBox/src/softkeyboard/UISoftKeyboard.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/softkeyboard/UISoftKeyboard.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/softkeyboard/UISoftKeyboard.cpp
+@@ -49,6 +49,7 @@
+ #include <QToolButton>
+ #include <QXmlStreamReader>
+ #include <QVBoxLayout>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "UICommon.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/widgets/UIEmptyFilePathSelector.cpp b/src/VBox/Frontends/VirtualBox/src/widgets/UIEmptyFilePathSelector.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/widgets/UIEmptyFilePathSelector.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/widgets/UIEmptyFilePathSelector.cpp
+@@ -30,6 +30,7 @@
+ #include <QApplication>
+ #include <QClipboard>
+ #include <QDir>
++#include <QFileInfo>
+ #include <QFocusEvent>
+ #include <QHBoxLayout>
+ #include <QLineEdit>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/widgets/UIFilePathSelector.cpp b/src/VBox/Frontends/VirtualBox/src/widgets/UIFilePathSelector.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/widgets/UIFilePathSelector.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/widgets/UIFilePathSelector.cpp
+@@ -30,6 +30,7 @@
+ #include <QApplication>
+ #include <QClipboard>
+ #include <QDir>
++#include <QFileInfo>
+ #include <QFocusEvent>
+ #include <QHBoxLayout>
+ #include <QLineEdit>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/editors/UIWizardCloneVMEditors.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/editors/UIWizardCloneVMEditors.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/editors/UIWizardCloneVMEditors.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/editors/UIWizardCloneVMEditors.cpp
+@@ -33,6 +33,7 @@
+ #include <QLabel>
+ #include <QRadioButton>
+ #include <QGridLayout>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "QILineEdit.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageExpert.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageExpert.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageExpert.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageExpert.cpp
+@@ -29,6 +29,7 @@
+ #include <QButtonGroup>
+ #include <QCheckBox>
+ #include <QComboBox>
++#include <QFileInfo>
+ #include <QGridLayout>
+ #include <QGroupBox>
+ #include <QHeaderView>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageFormat.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageFormat.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageFormat.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageFormat.cpp
+@@ -31,6 +31,7 @@
+ #include <QCheckBox>
+ #include <QComboBox>
+ #include <QDir>
++#include <QFileInfo>
+ #include <QGridLayout>
+ #include <QLabel>
+ #include <QPushButton>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageVMs.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageVMs.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageVMs.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/exportappliance/UIWizardExportAppPageVMs.cpp
+@@ -27,6 +27,7 @@
+ 
+ /* Qt includes: */
+ #include <QApplication>
++#include <QFileInfo>
+ #include <QVBoxLayout>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/importappliance/UIWizardImportApp.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/importappliance/UIWizardImportApp.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/importappliance/UIWizardImportApp.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/importappliance/UIWizardImportApp.cpp
+@@ -27,6 +27,7 @@
+ 
+ /* Qt includes: */
+ #include <QDialogButtonBox>
++#include <QFile>
+ #include <QLabel>
+ #include <QPrintDialog>
+ #include <QPrinter>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/importappliance/UIWizardImportAppPageSource.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/importappliance/UIWizardImportAppPageSource.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/importappliance/UIWizardImportAppPageSource.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/importappliance/UIWizardImportAppPageSource.cpp
+@@ -27,6 +27,7 @@
+ 
+ /* Qt includes: */
+ #include <QComboBox>
++#include <QFile>
+ #include <QGridLayout>
+ #include <QLabel>
+ #include <QListWidget>
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVD.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVD.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVD.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVD.cpp
+@@ -27,6 +27,7 @@
+ 
+ /* Qt includes: */
+ #include <QDir>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "UICommon.h"
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVDExpertPage.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVDExpertPage.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVDExpertPage.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVDExpertPage.cpp
+@@ -28,6 +28,7 @@
+ /* Qt includes: */
+ #include <QApplication>
+ #include <QDir>
++#include <QFileInfo>
+ #include <QGridLayout>
+ #include <QStyle>
+ 
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVDSizeLocationPage.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVDSizeLocationPage.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVDSizeLocationPage.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/newvd/UIWizardNewVDSizeLocationPage.cpp
+@@ -27,6 +27,7 @@
+ 
+ /* Qt includes: */
+ #include <QDir>
++#include <QFileInfo>
+ #include <QVBoxLayout>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVM.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVM.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVM.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVM.cpp
+@@ -28,6 +28,7 @@
+ /* Qt includes: */
+ #include <QAbstractButton>
+ #include <QDir>
++#include <QFileInfo>
+ #include <QLayout>
+ 
+ /* GUI includes: */
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVMExpertPage.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVMExpertPage.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVMExpertPage.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVMExpertPage.cpp
+@@ -29,6 +29,7 @@
+ #include <QButtonGroup>
+ #include <QCheckBox>
+ #include <QDir>
++#include <QFileInfo>
+ #include <QRadioButton>
+ #include <QVBoxLayout>
+ 
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVMNameOSTypePage.cpp b/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVMNameOSTypePage.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVMNameOSTypePage.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/wizards/newvm/UIWizardNewVMNameOSTypePage.cpp
+@@ -32,6 +32,7 @@
+ #include <QStyle>
+ #include <QRegularExpression>
+ #include <QVBoxLayout>
++#include <QFileInfo>
+ 
+ /* GUI includes: */
+ #include "QIRichTextLabel.h"

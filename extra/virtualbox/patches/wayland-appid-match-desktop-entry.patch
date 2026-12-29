@@ -1,0 +1,42 @@
+VirtualBox forces QT_QPA_PLATFORM=xcb whenever any X server is
+reachable (Xwayland included) and hardcodes the VM window WM_CLASS
+to "VirtualBox Machine".  Wayland taskbars/docks match windows to
+applications by app-id against desktop entries, so the machine
+window matched nothing and was hidden from the taskbar (seen with
+niri + noctalia; alt-tab still lists it).
+
+Fix: set the Qt desktop file name to "virtualbox" (used as the
+native Wayland app-id) and change the machine window WM_CLASS to
+"VirtualBox" (used as the app-id of Xwayland windows).
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/main.cpp b/src/VBox/Frontends/VirtualBox/src/main.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/main.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/main.cpp
+@@ -509,6 +509,12 @@
+         /* Create application: */
+         QApplication a(argc, argv);
+ 
++#ifdef VBOX_WS_NIX
++        /* Point Qt at our desktop entry: qtwayland uses this as the Wayland
++         * app-id and it gives docks/taskbars a stable match for X11 too. */
++        QApplication::setDesktopFileName(QLatin1String("virtualbox"));
++#endif
++
+ #ifdef VBOX_WS_MAC
+         /* Disable menu icons on MacOS X host: */
+         ::darwinDisableIconsInMenus();
+diff --git a/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineWindow.cpp b/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineWindow.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineWindow.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineWindow.cpp
+@@ -147,7 +147,10 @@
+ 
+ #ifdef VBOX_WS_NIX
+     /* Prepare default class/name values: */
+-    const QString strWindowClass = QString("VirtualBox Machine");
++    /* The class must match the desktop entry base name so Wayland
++     * shells/docks (which use it as the app-id of Xwayland windows)
++     * can match this window to the application. */
++    const QString strWindowClass = QString("VirtualBox");
+     QString strWindowName = strWindowClass;
+     /* Check if we want Window Manager to distinguish Virtual Machine windows: */
+     if (gEDataManager->distinguishMachineWindowGroups(uiCommon().managedVMUuid()))

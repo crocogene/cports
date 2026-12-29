@@ -1,0 +1,13 @@
+glibc declares pthread_setname_np via <thread>; musl does not.
+Include <pthread.h> explicitly in the bundled dxvk util_env.cpp.
+
+--- a/src/libs/dxvk-2.6.2/src/util/util_env.cpp
++++ b/src/libs/dxvk-2.6.2/src/util/util_env.cpp
+@@ -5,6 +5,7 @@
+ 
+ #ifdef __linux__
+ #include <unistd.h>
++#include <pthread.h> /* glibc declares pthread_setname_np via <thread>; musl does not */
+ #include <limits.h>
+ #elif defined(__FreeBSD__)
+ #include <sys/sysctl.h>

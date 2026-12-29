@@ -1,0 +1,27 @@
+The clang-built PXE ROM exceeds the 56KiB size limit.  Disable the
+DNS resolver (unused for DHCP+TFTP booting; all name-based download
+protocols are already disabled in the VBox ipxe config) to shrink it.
+
+--- a/src/VBox/Devices/PC/ipxe/Makefile.kmk
++++ b/src/VBox/Devices/PC/ipxe/Makefile.kmk
+@@ -361,7 +361,6 @@
+ 	src/net/tcpip.c \
+ 	src/net/udp.c \
+ 	src/net/udp/dhcp.c \
+-	src/net/udp/dns.c \
+ 	src/net/udp/tftp.c \
+ 	src/usr/autoboot.c \
+ 	src/usr/dhcpmgmt.c \
+--- a/src/VBox/Devices/PC/ipxe/vbox/config/local/general.h
++++ b/src/VBox/Devices/PC/ipxe/vbox/config/local/general.h
+@@ -89,3 +89,10 @@
+ #undef ROUTE_CMD
+ #undef LOGIN_CMD
+ #undef SYNC_CMD
++
++/*
++ * The DNS resolver is not needed for PXE boot (DHCP+TFTP), and the
++ * name-based download protocols are all disabled above.  Drop it to
++ * help the ROM stay within the 56KiB limit when built with clang.
++ */
++#undef DNS_RESOLVER

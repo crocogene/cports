@@ -1,0 +1,40 @@
+You should also add your user to the 'vboxusers' group to be able
+to use some VirtualBox features, e.g USB.
+
+USB passthrough additionally needs the /dev/vboxusb device nodes,
+which udev creates per USB device. After installation, run
+"udevadm trigger --action=add --subsystem-match=usb" (or replug a
+USB device / reboot) so that already-present devices get their
+nodes created.
+
+The kernel modules (vboxdrv, vboxnetadp and vboxnetflt) are built
+through ckms from the virtualbox-ckms package; they are built
+and installed automatically for your kernel(s) once ckms and this
+package are installed.
+
+On Wayland compositors that support zwp_keyboard_shortcuts_inhibit_v1
+(niri and others), captured machine windows additionally suppress the
+compositor's own keyboard shortcuts (keybinds) while the keyboard is
+captured.  Note this does not cover XKB group switching configured via
+keymap options (grp:*), which the compositor applies as part of its
+keymap state processing regardless; see your compositor's
+documentation for how to handle that case while a machine window is
+focused.
+
+On Wayland sessions the machine window never re-activates itself on its
+own: the X11-era workarounds that "revoke" window activation after a
+popup or the fullscreen mini toolbar was shown are disabled there, so
+switching to another application is never undone by an automatic focus
+steal.
+
+Host clipboard sharing on Wayland sessions is provided by the native
+Wayland backend (ext-data-control-v1, wlr-data-control-unstable-v1 or
+wl_data_device) built into the shared clipboard service; compositors
+without any of those protocols fall back to X11 clipboard handling
+(Xwayland), and compositors without X11 at all will not have a shared
+clipboard.
+
+Inside a virtual machine, run 'VBoxClient-all' manually in your
+desktop session (it is not autostarted) to enable the guest
+integration features such as shared clipboard, seamless mode and
+dynamic display resizing.

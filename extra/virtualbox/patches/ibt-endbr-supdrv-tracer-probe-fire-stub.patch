@@ -1,0 +1,20 @@
+diff --git a/src/VBox/HostDrivers/Support/SUPDrvTracer.cpp b/src/VBox/HostDrivers/Support/SUPDrvTracer.cpp
+index 6b540a3..e05832f 100644
+--- a/src/VBox/HostDrivers/Support/SUPDrvTracer.cpp
++++ b/src/VBox/HostDrivers/Support/SUPDrvTracer.cpp
+@@ -1552,6 +1552,15 @@ __asm__("\
+ supdrvTracerProbeFireStub:                                              \n\
+         "
+ # if defined(RT_ARCH_AMD64) || defined(RT_ARCH_X86)
++#  ifdef CONFIG_X86_KERNEL_IBT
++#   if defined(RT_ARCH_AMD64)
++        "endbr64 \n\
++        "
++#   else
++        "endbr32 \n\
++        "
++#   endif
++#  endif
+ #  if defined(RT_OS_LINUX)
+ #   if RTLNX_VER_MIN(5,17,0)
+         ASM_RET "\n\

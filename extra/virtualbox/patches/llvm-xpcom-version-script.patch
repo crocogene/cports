@@ -1,0 +1,19 @@
+lld does not synthesize __bss_start/_edata/_end for shared
+libraries and fails the link when a version script references them;
+they are pure linker bookkeeping.  Drop them from the XPCOM
+namespace cleanup map.
+
+--- a/src/libs/xpcom18a4/xpcom-namespace-cleanup.map
++++ b/src/libs/xpcom18a4/xpcom-namespace-cleanup.map
+@@ -28,7 +28,10 @@
+ {
+     global:
+         _Z*; VBoxNs*;
+-        __bss_start; _edata; _end; _fini; _init;
++        /* Note!  __bss_start, _edata and _end were dropped here as lld
++         *      refuses to synthesize them for shared libraries and
++         *      fails the link.  They are just linker bookkeeping. */
++        _fini; _init;
+     local:
+         *;
+ };

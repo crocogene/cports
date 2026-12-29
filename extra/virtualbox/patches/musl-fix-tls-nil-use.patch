@@ -1,0 +1,49 @@
+musl: nsExceptionService::Shutdown() runs twice -- once through the
+xpcom-shutdown observer callback and again from the destructor during
+NS_ShutdownXPCOM.  The second call passes NIL_RTTLS to RTTlsSet.
+glibc's pthread_setspecific validates the key and returns EINVAL, but
+musl does not, and indexing tsd[0xffffffff] segfaults.  This crashed
+every VBoxManage invocation (and other COM client exits) with
+SIGSEGV after the actual work completed.
+
+Fix: skip RTTlsSet when the key is already NIL, and add the NIL_RTTLS
+guards to RTTlsGet/RTTlsSet that RTTlsGetEx already has.
+
+diff --git a/src/VBox/Runtime/r3/posix/tls-posix.cpp b/src/VBox/Runtime/r3/posix/tls-posix.cpp
+--- a/src/VBox/Runtime/r3/posix/tls-posix.cpp
++++ b/src/VBox/Runtime/r3/posix/tls-posix.cpp
+@@ -96,6 +96,8 @@
+ 
+ RTR3DECL(void *) RTTlsGet(RTTLS iTls)
+ {
++    if (RT_UNLIKELY(iTls == NIL_RTTLS))
++        return NULL;
+     return pthread_getspecific(iTls);
+ }
+ 
+@@ -111,6 +113,8 @@
+ 
+ RTR3DECL(int) RTTlsSet(RTTLS iTls, void *pvValue)
+ {
++    if (RT_UNLIKELY(iTls == NIL_RTTLS))
++        return VERR_INVALID_PARAMETER;
+     int rc = pthread_setspecific(iTls, pvValue);
+     if (RT_UNLIKELY(rc != 0))
+         return RTErrConvertFromErrno(rc);
+diff --git a/src/libs/xpcom18a4/xpcom/base/nsExceptionService.cpp b/src/libs/xpcom18a4/xpcom/base/nsExceptionService.cpp
+--- a/src/libs/xpcom18a4/xpcom/base/nsExceptionService.cpp
++++ b/src/libs/xpcom18a4/xpcom/base/nsExceptionService.cpp
+@@ -226,7 +226,12 @@
+ {
+   RTTLS tmp = tlsIndex;
+   tlsIndex = NIL_RTTLS;
+-  RTTlsSet(tmp, NULL);
++  /* Shut down happens run twice: once via the xpcom-shutdown observer
++   * notification and once from the destructor during NS_ShutdownXPCOM.
++   * The second call sees NIL_RTTLS, which musl's pthread_setspecific
++   * does not validate, unlike glibc. */
++  if (tmp != NIL_RTTLS)
++      RTTlsSet(tmp, NULL);
+   mProviders.Reset();
+   if (lock != NIL_RTSEMFASTMUTEX) {
+     DropAllThreads();

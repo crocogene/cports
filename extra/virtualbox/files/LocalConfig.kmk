@@ -1,0 +1,50 @@
+VBOX_WITH_ADDITION_DRIVERS =
+VBOX_WITH_INSTALLER = 1
+VBOX_WITH_LINUX_ADDITIONS = 1
+VBOX_WITH_X11_ADDITIONS = 1
+VBOX_WITH_TESTCASES :=
+VBOX_WITH_TESTSUITE :=
+VBOX_WITH_VALIDATIONKIT :=
+VBOX_WITH_VIRTIO = 1
+VBOX_WITH_ORIGIN :=
+VBOX_PATH_APP_PRIVATE_ARCH := /usr/lib/virtualbox
+VBOX_PATH_SHARED_LIBS := $(VBOX_PATH_APP_PRIVATE_ARCH)
+VBOX_WITH_RUNPATH := $(VBOX_PATH_APP_PRIVATE_ARCH)
+VBOX_PATH_APP_PRIVATE := /usr/share/virtualbox
+VBOX_PATH_PACKAGE_DOCS := /usr/share/doc/virtualbox
+VBOX_PATH_APP_DOCS := $(VBOX_PATH_PACKAGE_DOCS)
+VBOX_WITH_REGISTRATION_REQUEST =
+VBOX_WITH_UPDATE_REQUEST =
+VBOX_USE_SYSTEM_XORG_HEADERS = 1
+VBOX_NO_LEGACY_XORG_X11 = 1
+PATH_SDK_QT5_INC := /usr/include/qt5
+PATH_SDK_QT6 := /usr
+PATH_SDK_QT6_INC := /usr/include/qt6
+VBOX_WITH_QT5 := 1
+# Enable it when vnc pkg is available.
+#VBOX_WITH_VNC := 1
+VBOX_GCC_WERR =
+#VBOX_GCC_WARN =
+USERNAME = builder@chimera
+KBUILD_VERBOSE := 2
+
+# iPXE is built through kBuild's 32-bit x86 tool (VBOX_GCC32_TOOL, i.e.
+# GCC32) which defaults to "gcc -m32"; there is no gcc, so point the tool
+# at clang.  The -m32 must stay (kBuild appends it to the program name, so
+# the override needs it too): it flips the chimera target to i386, without
+# it 32-bit-only flags like -freg-struct-return are rejected.
+# The gcc-only -mpreferred-stack-boundary flag is remapped to clang's
+# -mstack-alignment by the clang-ipxe-stack-alignment patch.
+TOOL_GCC32_CC := clang -m32
+TOOL_GCC32_CXX := clang++ -m32
+TOOL_GCC32_AS := clang -m32
+TOOL_GCC32_LD := clang -m32
+
+# musl has no dlmopen()/Lmid_t/LM_ID_BASE; the hardened loader's dlmopen
+# interceptor is a glibc-only feature.  Support/Makefile.kmk only defines
+# SUP_HARDENED_WITH_DLMOPEN (C and asm stub alike) when this is non-empty.
+VBOX_WITH_GLIBC_DLMOPEN :=
+
+VBOX_USE_SYSTEM_GL_HEADERS=true
+VBOX_WITH_DOCS :=
+VBOX_WITH_DOCS_PACKING :=

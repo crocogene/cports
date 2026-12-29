@@ -1,0 +1,25 @@
+Newer clang rejects the function pointer casts through a PFNRT*
+pointer used by the GL loader macros in the SVGA3D glLdr (cast
+between incompatible function types).  Assign the fetched pointer
+through an explicit decltype cast of the target variable instead.
+
+--- a/src/VBox/Devices/Graphics/DevVGA-SVGA3d-glLdr.cpp
++++ b/src/VBox/Devices/Graphics/DevVGA-SVGA3d-glLdr.cpp
+@@ -160,7 +160,7 @@
+ }
+ 
+ #define X11GETPROC_(ProcName) do { \
+-    *(PFNRT *)&pfn_##ProcName = pfnRet = MyX11GetProcAddress(#ProcName); \
++    pfn_##ProcName = (decltype(pfn_##ProcName))(pfnRet = MyX11GetProcAddress(#ProcName)); \
+     if (pfnRet) { /* likely */ } \
+     else \
+     { \
+@@ -172,7 +172,7 @@
+ #endif
+ 
+ #define GLGETPROC_(ProcName, NameSuffix) do { \
+-    *(PFNRT *)&pfn_##ProcName = pfnRet = OGLGETPROCADDRESS(#ProcName NameSuffix); \
++    pfn_##ProcName = (decltype(pfn_##ProcName))(pfnRet = OGLGETPROCADDRESS(#ProcName NameSuffix)); \
+     if (pfnRet) { /* likely */ } \
+     else \
+     { \

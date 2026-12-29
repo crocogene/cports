@@ -1,0 +1,13 @@
+musl's <mntent.h> does not pull in _PATH_MOUNTED; include <paths.h>
+explicitly for RTFsMountpointsEnum().
+
+--- a/src/VBox/Runtime/r3/posix/RTFsMountpointsEnum-posix.cpp
++++ b/src/VBox/Runtime/r3/posix/RTFsMountpointsEnum-posix.cpp
+@@ -44,6 +44,7 @@
+ #include <stdio.h>
+ #ifdef RT_OS_LINUX
+ # include <mntent.h>
++# include <paths.h> /* musl: _PATH_MOUNTED is not picked up via mntent.h */
+ #endif
+ #if defined(RT_OS_DARWIN) || defined(RT_OS_FREEBSD)
+ # include <sys/mount.h>

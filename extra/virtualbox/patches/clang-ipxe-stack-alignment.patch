@@ -1,0 +1,51 @@
+Build the 32-bit iPXE objects with clang instead of gcc: the gcc-only
+stack boundary flag becomes clang's -mstack-alignment=4 (the same
+4-byte boundary in clang spelling); switch the iPXE ROM link step to
+GNU ld.bfd (lld cannot produce the raw ROM image) and disable the
+integrated assembler for the hand-written assembly.
+
+--- a/src/VBox/Devices/PC/ipxe/Makefile.kmk
++++ b/src/VBox/Devices/PC/ipxe/Makefile.kmk
+@@ -91,7 +91,7 @@
+ 	    $(filter %.def, $(othersrc))
+  TOOL_iPxeLinker_LINK_PROGRAM_DEPORD =
+  define TOOL_iPxeLinker_LINK_PROGRAM_CMDS
+-	$(QUIET)ld $(flags) -o $(out) $(objs)\
++	$(QUIET)ld.bfd $(flags) -o $(out) $(objs)\
+ 		$(foreach p,$(libpath), -L$(p))\
+ 		$(foreach lib,$(libs), $(if $(findstring $(lib),$(subst /,x,$(lib))), -l$(patsubst lib%,%,$(lib)), $(lib)))
+  endef
+@@ -120,6 +120,7 @@
+ endif
+  TEMPLATE_iPxe_LNK_DEPS = $(VBOX_PATH_IPXE_SRC)/src/arch/x86/scripts/pcbios.lds
+  TEMPLATE_iPxe_CFLAGS  = \
++	-no-integrated-as \
+ 	-fno-pie \
+ 	-fcommon \
+ 	-ffreestanding \
+@@ -131,7 +132,7 @@
+ 	-falign-loops=1 \
+ 	-Os \
+ 	-falign-functions=1 \
+-	-mpreferred-stack-boundary=2 \
++	-mstack-alignment=4 \
+ 	-mregparm=3 \
+ 	-mrtd \
+ 	-freg-struct-return \
+@@ -146,6 +147,7 @@
+ 	$(VBOX_GCC_fno-dwarf2-cfi-asm) \
+ 	$(VBOX_GCC_Wno-address)
+  TEMPLATE_iPxe_ASFLAGS = \
++	-no-integrated-as \
+ 	-ffreestanding \
+ 	-ffunction-sections \
+ 	-march=i386 \
+@@ -154,7 +156,7 @@
+ 	-falign-jumps=1 \
+ 	-falign-loops=1 \
+ 	-falign-functions=1 \
+-	-mpreferred-stack-boundary=2 \
++	-mstack-alignment=4 \
+ 	-mregparm=3 \
+ 	-mrtd \
+ 	-freg-struct-return \

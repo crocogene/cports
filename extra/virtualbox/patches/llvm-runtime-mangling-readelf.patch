@@ -1,0 +1,15 @@
+The RuntimeR0 export generation parses readelf output with sed;
+llvm-readelf formats signed value columns differently from GNU
+readelf, which the pattern did not cover.  Extend the sed expression
+to strip the extra column form as well.
+
+--- a/src/VBox/Runtime/Makefile.kmk
++++ b/src/VBox/Runtime/Makefile.kmk
+@@ -4982,6 +4982,7 @@
+ 			-e '/^  *[[:digit:]]\+:/!d' \
+ 			-e 's/^ \+[[:digit:]]\+: \+[[:xdigit:]]\+ \+[[:xdigit:]]\+ \+//' \
+ 			-e 's/^ \+[[:digit:]]\+: \+[[:xdigit:]]\+ \+0[xX][[:xdigit:]]\+ \+//' \
++			-e 's/^ \+[[:digit:]]\+: \+[[:xdigit:]]\+ \+-\?[[:digit:]]\+ \+//' \
+ 			-e '/^SECTION/d' \
+ 			-e '/^FILE/d' \
+ 			-e 's/^[[:alpha:]]\+ \+//' \

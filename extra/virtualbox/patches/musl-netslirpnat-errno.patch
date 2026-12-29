@@ -1,0 +1,14 @@
+errno is used in this translation unit before any header that
+declares it; musl does not pull <errno.h> in transitively the way
+glibc does.  Include it explicitly.
+
+--- a/src/VBox/NetworkServices/NAT/VBoxNetSlirpNAT.cpp
++++ b/src/VBox/NetworkServices/NAT/VBoxNetSlirpNAT.cpp
+@@ -86,6 +86,7 @@
+ #include <VBox/version.h>
+ 
+ #ifndef RT_OS_WINDOWS
++# include <errno.h>
+ # include <sys/poll.h>
+ # include <sys/socket.h>
+ # include <netinet/in.h>

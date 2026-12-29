@@ -1,0 +1,13 @@
+libc++ does not leak size_t through <cmath>; include <stddef.h>
+explicitly for the bundled dxvk util_math.h.
+
+--- a/src/libs/dxvk-2.6.2/src/util/util_math.h
++++ b/src/libs/dxvk-2.6.2/src/util/util_math.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <cmath>
++#include <stddef.h> /* global size_t; libc++ does not leak it via <cmath> */
+ 
+ namespace dxvk {
+   

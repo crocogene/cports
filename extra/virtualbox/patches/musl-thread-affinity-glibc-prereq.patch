@@ -1,0 +1,29 @@
+__GLIBC_PREREQ referenced without a definedness check is a hard
+error on musl.  Guard it, and enable the Linux thread affinity
+implementation for non-glibc libcs (pthread_setaffinity_np has
+existed there for ages).
+
+--- a/src/VBox/Runtime/r3/linux/thread-affinity-linux.cpp
++++ b/src/VBox/Runtime/r3/linux/thread-affinity-linux.cpp
+@@ -42,7 +42,20 @@
+ # define _GNU_SOURCE
+ #endif
+ #include <features.h>
+-#if __GLIBC_PREREQ(2,4)
++/*
++ * Guard __GLIBC_PREREQ on definedness first: it is a glibc-only macro and
++ * referencing an undefined function-like macro in #if is a hard error.
++ * All other Linux libcs (musl, uClibc) have had pthread_setaffinity_np()
++ * and friends for ages, so use the real implementation there too.
++ */
++#if defined(__GLIBC_PREREQ)
++# if __GLIBC_PREREQ(2,4)
++#  define RTTHREAD_HAVE_LINUX_AFFINITY
++# endif
++#else
++# define RTTHREAD_HAVE_LINUX_AFFINITY
++#endif
++#ifdef RTTHREAD_HAVE_LINUX_AFFINITY
+ 
+ #include <sched.h>
+ #include <unistd.h>

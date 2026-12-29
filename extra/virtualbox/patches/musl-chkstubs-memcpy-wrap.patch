@@ -1,0 +1,29 @@
+VBoxClient links with --wrap=memcpy and its __wrap_memcpy calls the
+versioned memcpy@GLIBC_2.2.5 through .symver, which would recurse
+into the wrapper.  On non-glibc libcs (no symbol versioning) go
+through the __real_memcpy alias that --wrap provides instead.
+
+--- a/src/VBox/Additions/x11/VBoxClient/chk_stubs.c
++++ b/src/VBox/Additions/x11/VBoxClient/chk_stubs.c
+@@ -61,9 +61,21 @@
+ 
+ extern void *__wrap_memcpy(void *dest, const void *src, size_t n);
+ 
++#if defined(__GLIBC__)
++/* Call the versioned symbol; a plain reference here would be redirected
++ * to __wrap_memcpy by --wrap=memcpy and recurse. */
+ asm (".symver memcpy, memcpy@GLIBC_2.2.5");
+ void *__wrap_memcpy(void *dest, const void *src, size_t n)
+ {
+     return memcpy(dest, src, n);
+ }
++#else
++/* No symbol versioning on this libc (musl & friends); go through the
++ * __real_ alias that --wrap=memcpy provides for the same reason. */
++extern void *__real_memcpy(void *dest, const void *src, size_t n);
++void *__wrap_memcpy(void *dest, const void *src, size_t n)
++{
++    return __real_memcpy(dest, src, n);
++}
++#endif
+ #endif

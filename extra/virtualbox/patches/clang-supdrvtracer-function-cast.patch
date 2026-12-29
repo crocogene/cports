@@ -1,0 +1,29 @@
+clang builds the kernel modules with -Wcast-function-type-strict
+(turned on by modern kernels), which flags the deliberate generic
+PFNRT cast of pTracerOps->pfnProbeFireKernel in SUPDrvTracer.c: the
+pointer is invoked from assembly with the real prototype, so the type
+pun is intentional.  Route the assignment through void* -- that does
+not trigger the warning and changes nothing at the ABI level.  Fixes
+the warning spam in every ckms build of vboxdrv.
+
+diff --git a/src/VBox/HostDrivers/Support/SUPDrvTracer.cpp b/src/VBox/HostDrivers/Support/SUPDrvTracer.cpp
+--- a/src/VBox/HostDrivers/Support/SUPDrvTracer.cpp
++++ b/src/VBox/HostDrivers/Support/SUPDrvTracer.cpp
+@@ -1271,7 +1271,7 @@
+             pDevExt->pTracerSession = pSession;
+             pDevExt->pTracerImage   = pImage;
+ 
+-            g_pfnSupdrvProbeFireKernel = (PFNRT)pDevExt->pTracerOps->pfnProbeFireKernel;
++            g_pfnSupdrvProbeFireKernel = (PFNRT)(void *)pDevExt->pTracerOps->pfnProbeFireKernel;
+ 
+             *ppHlp = &pDevExt->TracerHlp;
+             rc = VINF_SUCCESS;
+@@ -2508,7 +2508,7 @@
+ #ifdef VBOX_WITH_NATIVE_DTRACE
+         pDevExt->pTracerOps = supdrvDTraceInit();
+         if (pDevExt->pTracerOps)
+-            g_pfnSupdrvProbeFireKernel = (PFNRT)pDevExt->pTracerOps->pfnProbeFireKernel;
++            g_pfnSupdrvProbeFireKernel = (PFNRT)(void *)pDevExt->pTracerOps->pfnProbeFireKernel;
+ #endif
+ 
+         /*

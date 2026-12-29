@@ -1,0 +1,66 @@
+clang's integrated assembler evaluates .equ at the point of
+definition, so the forward-referenced x86_tcpip_loop_step_size must
+be defined before its use in the imul.  Also replace the %z2 size
+suffix substitution with the literal lodsl, which gas accepts but
+clang's assembler does not.
+
+--- a/src/VBox/Devices/PC/ipxe/src/arch/x86/core/x86_tcpip.c
++++ b/src/VBox/Devices/PC/ipxe/src/arch/x86/core/x86_tcpip.c
+@@ -87,7 +87,13 @@
+ 	final_byte = ( len & 1 );
+ 
+ 	/* Calculate the checksum */
+-	__asm__ ( /* Calculate position at which to jump into the
++	__asm__ ( /* clang's integrated assembler evaluates .equ at the
++		   * point of definition, so this must precede its use in
++		   * the imul below (forward label references are fine). */
++		  ".equ x86_tcpip_loop_step_size, "
++		  "  ( ( x86_tcpip_loop_end - x86_tcpip_loop_start ) >> 4 )\n\t"
++
++		  /* Calculate position at which to jump into the
+ 		   * unrolled loop.
+ 		   */
+ 		  "imul $( -x86_tcpip_loop_step_size ), %4\n\t"
+@@ -108,26 +114,24 @@
+ 		  "mov %12, %3\n\t"
+ 		  "jmp *%4\n\t"
+ 		  "\nx86_tcpip_loop_start:\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
+-		  "lods%z2\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
++		  "lodsl\n\tadc %2, %0\n\t"
+ 		  "\nx86_tcpip_loop_end:\n\t"
+ 		  "loop x86_tcpip_loop_start\n\t"
+-		  ".equ x86_tcpip_loop_step_size, "
+-		  "  ( ( x86_tcpip_loop_end - x86_tcpip_loop_start ) >> 4 )\n\t"
+ 
+ 		  /* Checksum remaining whole words */
+ 		  "mov %13, %3\n\t"

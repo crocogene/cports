@@ -1,0 +1,60 @@
+__GLIBC_PREREQ is a glibc-only macro; referencing an undefined
+function-like macro in #if is a hard error on musl.  Guard on
+definedness first, and use the pthread based event semaphore
+implementation for non-glibc libcs (they never had the glibc <2.6
+mutex bug the version check works around).
+
+--- a/src/VBox/Runtime/r3/linux/semevent-linux.cpp
++++ b/src/VBox/Runtime/r3/linux/semevent-linux.cpp
+@@ -35,7 +35,23 @@
+  */
+ 
+ #include <features.h>
+-#if __GLIBC_PREREQ(2,6) && !defined(IPRT_WITH_FUTEX_BASED_SEMS)
++/*
++ * __GLIBC_PREREQ is a glibc-only macro and referencing an undefined
++ * function-like macro in #if is a hard error, so check its definedness
++ * first.  Non-glibc libcs (musl, uClibc) never had the old glibc mutex
++ * bug, so they use the pthread based implementation as well.
++ */
++#if !defined(IPRT_WITH_FUTEX_BASED_SEMS)
++# if defined(__GLIBC_PREREQ)
++#  if __GLIBC_PREREQ(2,6)
++#   define IPRT_SEMEVENT_LINUX_USE_POSIX
++#  endif
++# else
++#  define IPRT_SEMEVENT_LINUX_USE_POSIX
++# endif
++#endif
++
++#ifdef IPRT_SEMEVENT_LINUX_USE_POSIX
+ 
+ /*
+  * glibc 2.6 fixed a serious bug in the mutex implementation. We wrote this
+--- a/src/VBox/Runtime/r3/linux/semeventmulti-linux.cpp
++++ b/src/VBox/Runtime/r3/linux/semeventmulti-linux.cpp
+@@ -36,7 +36,23 @@
+ 
+ 
+ #include <features.h>
+-#if __GLIBC_PREREQ(2,6) && !defined(IPRT_WITH_FUTEX_BASED_SEMS)
++/*
++ * __GLIBC_PREREQ is a glibc-only macro and referencing an undefined
++ * function-like macro in #if is a hard error, so check its definedness
++ * first.  Non-glibc libcs (musl, uClibc) never had the old glibc mutex
++ * bug, so they use the pthread based implementation as well.
++ */
++#if !defined(IPRT_WITH_FUTEX_BASED_SEMS)
++# if defined(__GLIBC_PREREQ)
++#  if __GLIBC_PREREQ(2,6)
++#   define IPRT_SEMEVENT_LINUX_USE_POSIX
++#  endif
++# else
++#  define IPRT_SEMEVENT_LINUX_USE_POSIX
++# endif
++#endif
++
++#ifdef IPRT_SEMEVENT_LINUX_USE_POSIX
+ 
+ /*
+  * glibc 2.6 fixed a serious bug in the mutex implementation. We wrote this

@@ -1,0 +1,115 @@
+Fix guest-screen framebuffer sizing under native Wayland fractional
+scaling (niri and others; xwayland/X11 unaffected).
+
+On Qt's Wayland platform QScreen::devicePixelRatio() reports the integer
+wl_output scale, which compositors deliver as ceil(scale): on a 1.5x
+output the GUI believes the ratio is 2, while real top-level windows are
+composited at the fractional 1.5 (Qt binds wp_fractional_scale_v1 when
+the HighDpi rounding policy is PassThrough).  Since the GUI sizes the
+guest framebuffer from that ratio (applyMachineViewScaleFactor ->
+scaledBackward -> sltPerformGuestResize), guests were resized to
+client_area * ceil(scale) and every frame was resampled on the way to
+the screen (blur, wasted resources).
+
+- Prefer the effective per-window ratio (QWindow::devicePixelRatio())
+  when the widget is already native; on X11 the ratios coincide, so
+  behavior is unchanged there.
+- In applyMachineViewScaleFactor() only update the ratio when the
+  machine window owns a platform window: the frame-buffer persists
+  across visual states and the host screen does not change on a
+  fullscreen/seamless switch, so keeping the previously applied ratio
+  is correct there.
+- Re-apply the ratio and the guest-screen size on
+  QEvent::DevicePixelRatioChange: a freshly created machine-window
+  starts at the integer preferred-buffer-scale and is corrected to the
+  fractional scale asynchronously, after the ratio was already queried
+  synchronously while preparing the switched-to window.  This makes the
+  guest mode converge to client_area * fractional_scale in every visual
+  state (2560x1440 on a 1.5x screen instead of 3414x1920).
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/globals/UIDesktopWidgetWatchdog.cpp b/src/VBox/Frontends/VirtualBox/src/globals/UIDesktopWidgetWatchdog.cpp
+index 9a6f665..40a1615 100644
+--- a/src/VBox/Frontends/VirtualBox/src/globals/UIDesktopWidgetWatchdog.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/globals/UIDesktopWidgetWatchdog.cpp
+@@ -29,6 +29,7 @@
+ #include <QApplication>
+ #include <QWidget>
+ #include <QScreen>
++#include <QWindow>
+ #ifdef VBOX_WS_WIN
+ # include <QLibrary>
+ #endif
+@@ -480,7 +481,15 @@ double UIDesktopWidgetWatchdog::devicePixelRatio(int iHostScreenIndex /* = -1 */
+ /* static */
+ double UIDesktopWidgetWatchdog::devicePixelRatio(QWidget *pWidget)
+ {
+-    /* Redirect call to wrapper above: */
++    /* On Wayland QScreen::devicePixelRatio reflects the integer wl_output
++     * scale (ceil of the fractional scale) while the window is composited at
++     * the fractional scale reported through wp_fractional_scale_v1; prefer
++     * the effective per-window ratio: */
++    QWindow *pWindow = pWidget ? pWidget->window()->windowHandle() : nullptr;
++    if (pWindow)
++        return pWindow->devicePixelRatio();
++
++    /* Fallback: redirect call to wrapper above: */
+     return devicePixelRatio(screenNumber(pWidget));
+ }
+ 
+diff --git a/src/VBox/Frontends/VirtualBox/src/globals/UIDesktopWidgetWatchdog.h b/src/VBox/Frontends/VirtualBox/src/globals/UIDesktopWidgetWatchdog.h
+index 0c02a4e..b3668f7 100644
+--- a/src/VBox/Frontends/VirtualBox/src/globals/UIDesktopWidgetWatchdog.h
++++ b/src/VBox/Frontends/VirtualBox/src/globals/UIDesktopWidgetWatchdog.h
+@@ -136,7 +136,8 @@ public:
+ 
+     /** Returns device-pixel-ratio of the host-screen with @a iHostScreenIndex. */
+     static double devicePixelRatio(int iHostScreenIndex = -1);
+-    /** Returns device-pixel-ratio of the host-screen which contains @a pWidget. */
++    /** Returns device-pixel-ratio of the host-screen which contains @a pWidget,
++      *  preferring the effective ratio of the widget's top-level window. */
+     static double devicePixelRatio(QWidget *pWidget);
+ 
+     /** Search position for @a rectangle to make sure it is fully
+diff --git a/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineView.cpp b/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineView.cpp
+index be70e6e..fce4292 100644
+--- a/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineView.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/runtime/UIMachineView.cpp
+@@ -300,7 +300,15 @@ void UIMachineView::applyMachineViewScaleFactor()
+     double dScaleFactor = gEDataManager->scaleFactor(uiCommon().managedVMUuid(), (int)m_uScreenId);
+ 
+     /* Take the device-pixel-ratio into account: */
+-    frameBuffer()->setDevicePixelRatio(UIDesktopWidgetWatchdog::devicePixelRatio(machineWindow()));
++    /* On Wayland a machine-window that is not created yet cannot report its
++     * device-pixel-ratio: QScreen only exposes the integer wl_output scale
++     * (ceil of the fractional scale) while the window itself is composited at
++     * the fractional scale reported through wp_fractional_scale_v1.  Update
++     * the ratio only once the window handle is available; the host screen
++     * does not change on a fullscreen/seamless switch, so keeping the
++     * previously applied ratio for the persistent frame-buffer is correct: */
++    if (machineWindow()->window()->windowHandle())
++        frameBuffer()->setDevicePixelRatio(UIDesktopWidgetWatchdog::devicePixelRatio(machineWindow()));
+     const double dDevicePixelRatio = frameBuffer()->devicePixelRatio();
+     const bool fUseUnscaledHiDPIOutput = dScaleFactor != dDevicePixelRatio;
+     dScaleFactor = fUseUnscaledHiDPIOutput ? dScaleFactor : 1.0;
+@@ -1912,6 +1920,21 @@ bool UIMachineView::eventFilter(QObject *pWatched, QEvent *pEvent)
+                 }
+                 break;
+             }
++            case QEvent::DevicePixelRatioChange:
++            {
++                /* The effective ratio of a freshly created machine-window starts
++                 * at the integer preferred-buffer-scale and is corrected to the
++                 * fractional scale (wp_fractional_scale_v1 preferred_scale)
++                 * asynchronously.  Reapply the scale-factor and guest-screen size
++                 * on the change; only while the machine is powered up, setting
++                 * display parameters before that fails with E_ACCESSDENIED: */
++                if (   (!uimachine()->isRunning() && !uimachine()->isPaused())
++                    || !frameBuffer())
++                    break;
++                applyMachineViewScaleFactor();
++                sltPerformGuestResize();
++                break;
++            }
+             case QEvent::Move:
+             {
+                 /* Get current host-screen number: */

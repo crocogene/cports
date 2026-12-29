@@ -1,0 +1,127 @@
+clang cannot lay out the SETTING_ROW_TEXT macro: the setting row
+struct has a member array sized from the runtime COLS macro, which
+is a dependent VLA that fails in C.  Replace the struct with
+explicit offset/length macros over a plain char array of the same
+total size (layout documented inline in the patch).
+
+--- a/src/VBox/Devices/PC/ipxe/src/hci/tui/settings_ui.c
++++ b/src/VBox/Devices/PC/ipxe/src/hci/tui/settings_ui.c
+@@ -53,21 +53,23 @@
+ #define INSTRUCTION_ROW		( LINES - 2U )
+ #define INSTRUCTION_PAD "     "
+ 
+-/** Layout of text within a setting row */
+-#define SETTING_ROW_TEXT( cols ) struct {				\
+-	char start[0];							\
+-	char pad1[1];							\
+-	union {								\
+-		char settings[ cols - 1 - 1 - 1 - 1 ];			\
+-		struct {						\
+-			char name[15];					\
+-			char pad2[1];					\
+-			char value[ cols - 1 - 15 - 1 - 1 - 1 - 1 ];	\
+-		} setting;						\
+-	} u;								\
+-	char pad3[1];							\
+-	char nul;							\
+-} __attribute__ (( packed ))
++/** Layout of text within a setting row
++ *
++ * The row buffer is a plain (C99) variable-length array of exactly
++ * (cols - 1) characters (the size the original struct had); the fields
++ * live at the following offsets:
++ *  - 0: start of the printed text
++ *  - 1: settings name (for parent/child rows)
++ *  - 17: setting value (name[15] + pad)
++ *  - (cols) - 2: the terminating NUL
++ */
++#define SETTING_ROW_START_OFF		0U
++#define SETTING_ROW_SETTINGS_OFF	1U
++#define SETTING_ROW_SETTINGS_LEN( cols )	( (cols) - 4U )
++#define SETTING_ROW_VALUE_OFF		17U
++#define SETTING_ROW_VALUE_LEN( cols )	( (cols) - 20U )
++#define SETTING_ROW_NAME_LEN		15U
++#define SETTING_ROW_NUL_OFF( cols )	( (cols) - 2U )
+ 
+ /** A settings user interface row */
+ struct settings_ui_row {
+@@ -115,7 +117,6 @@
+  */
+ static unsigned int select_setting_row ( struct settings_ui *ui,
+ 					 unsigned int index ) {
+-	SETTING_ROW_TEXT ( COLS ) *text;
+ 	struct settings *settings;
+ 	struct setting *setting;
+ 	struct setting *previous = NULL;
+@@ -164,9 +165,8 @@
+ 	/* Initialise edit box */
+ 	init_editbox ( &ui->row.editbox, ui->row.value,
+ 		       sizeof ( ui->row.value ), NULL, ui->row.row,
+-		       ( SETTINGS_LIST_COL +
+-			 offsetof ( typeof ( *text ), u.setting.value ) ),
+-		       sizeof ( text->u.setting.value ), 0 );
++		       ( SETTINGS_LIST_COL + SETTING_ROW_VALUE_OFF ),
++		       SETTING_ROW_VALUE_LEN ( COLS ), 0 );
+ 
+ 	return count;
+ }
+@@ -195,44 +195,45 @@
+  * @v ui		Settings UI
+  */
+ static void draw_setting_row ( struct settings_ui *ui ) {
+-	SETTING_ROW_TEXT ( COLS ) text;
++	char text[COLS - 1];
+ 	unsigned int curs_offset;
+ 	char *value;
+ 
+ 	/* Fill row with spaces */
+-	memset ( &text, ' ', sizeof ( text ) );
+-	text.nul = '\0';
++	memset ( text, ' ', sizeof ( text ) );
++	text[SETTING_ROW_NUL_OFF ( COLS )] = '\0';
+ 
+ 	/* Construct row content */
+ 	if ( ui->row.settings ) {
+ 
+ 		/* Construct space-padded name */
+-		curs_offset = ( offsetof ( typeof ( text ), u.settings ) +
+-				string_copy ( text.u.settings,
++		curs_offset = ( SETTING_ROW_SETTINGS_OFF +
++				string_copy ( &text[SETTING_ROW_SETTINGS_OFF],
+ 					      ui->row.value,
+-					      sizeof ( text.u.settings ) ) );
++					      SETTING_ROW_SETTINGS_LEN ( COLS )));
+ 
+ 	} else {
+ 
+ 		/* Construct dot-padded name */
+-		memset ( text.u.setting.name, '.',
+-			 sizeof ( text.u.setting.name ) );
+-		string_copy ( text.u.setting.name, ui->row.setting.name,
+-			      sizeof ( text.u.setting.name ) );
++		memset ( &text[SETTING_ROW_SETTINGS_OFF], '.',
++			 SETTING_ROW_NAME_LEN );
++		string_copy ( &text[SETTING_ROW_SETTINGS_OFF],
++			      ui->row.setting.name, SETTING_ROW_NAME_LEN );
+ 
+ 		/* Construct space-padded value */
+ 		value = ui->row.value;
+ 		if ( ! *value )
+ 			value = "<not specified>";
+-		curs_offset = ( offsetof ( typeof ( text ), u.setting.value ) +
+-				string_copy ( text.u.setting.value, value,
+-					      sizeof ( text.u.setting.value )));
++		curs_offset = ( SETTING_ROW_VALUE_OFF +
++				string_copy ( &text[SETTING_ROW_VALUE_OFF],
++					      value,
++					      SETTING_ROW_VALUE_LEN ( COLS )));
+ 	}
+ 
+ 	/* Print row */
+ 	if ( ( ui->row.origin == ui->settings ) || ( ui->row.settings != NULL ))
+ 		attron ( A_BOLD );
+-	mvprintw ( ui->row.row, SETTINGS_LIST_COL, "%s", text.start );
++	mvprintw ( ui->row.row, SETTINGS_LIST_COL, "%s", text );
+ 	attroff ( A_BOLD );
+ 	move ( ui->row.row, ( SETTINGS_LIST_COL + curs_offset ) );
+ }

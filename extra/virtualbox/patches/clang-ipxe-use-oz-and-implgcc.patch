@@ -1,0 +1,124 @@
+clang on 32-bit emits calls to libgcc 64-bit shift helpers that the
+freestanding iPXE build does not provide.  Implement __ashldi3,
+__lshrdi3 and __ashrdi3 with 32-bit arithmetic only, add the missing
+<stdint.h> include, and build with clang's -Oz optimize-for-size.
+
+--- a/src/VBox/Devices/PC/ipxe/Makefile.kmk
++++ b/src/VBox/Devices/PC/ipxe/Makefile.kmk
+@@ -130,7 +130,7 @@
+ 	-fstrength-reduce \
+ 	-falign-jumps=1 \
+ 	-falign-loops=1 \
+-	-Os \
++	-Oz \
+ 	-falign-functions=1 \
+ 	-mstack-alignment=4 \
+ 	-mregparm=3 \
+--- a/src/VBox/Devices/PC/ipxe/src/libgcc/implicit.c
++++ b/src/VBox/Devices/PC/ipxe/src/libgcc/implicit.c
+@@ -9,6 +9,7 @@
+  *
+  */
+ 
++#include <stdint.h>
+ #include <string.h>
+ 
+ void * gcc_implicit_memcpy ( void *dest, const void *src,
+@@ -24,3 +25,97 @@
+ void * gcc_implicit_memset ( void *dest, int character, size_t len ) {
+ 	return memset ( dest, character, len );
+ }
++
++/** 64-bit integer represented as separate 32-bit halves */
++union di64 {
++	uint64_t u64;
++	struct {
++		uint32_t lo;
++		uint32_t hi;
++	};
++};
++
++/**
++ * Shift a 64-bit value left (libgcc helper)
++ *
++ * @v value		Value to shift
++ * @v amount		Amount to shift by
++ * @ret shifted		Shifted value
++ *
++ * Clang generates calls to this helper for 64-bit left shifts in
++ * 32-bit code.  It must not itself trigger the generation of such
++ * calls, so it is implemented using 32-bit arithmetic only (the ROM
++ * is always little-endian i386).
++ */
++uint64_t __ashldi3 ( uint64_t value, int amount ) {
++	union di64 in, out;
++
++	if ( amount <= 0 )
++		return value;
++	if ( amount >= 64 )
++		return 0;
++	in.u64 = value;
++	if ( amount >= 32 ) {
++		out.hi = in.lo << ( amount - 32 );
++		out.lo = 0;
++	} else {
++		out.hi = ( ( in.hi << amount ) | ( in.lo >> ( 32 - amount ) ) );
++		out.lo = ( in.lo << amount );
++	}
++	return out.u64;
++}
++
++/**
++ * Shift a 64-bit value right (libgcc helper)
++ *
++ * @v value		Value to shift
++ * @v amount		Amount to shift by
++ * @ret shifted		Shifted logical value
++ *
++ * See __ashldi3().
++ */
++uint64_t __lshrdi3 ( uint64_t value, int amount ) {
++	union di64 in, out;
++
++	if ( amount <= 0 )
++		return value;
++	if ( amount >= 64 )
++		return 0;
++	in.u64 = value;
++	if ( amount >= 32 ) {
++		out.lo = in.hi >> ( amount - 32 );
++		out.hi = 0;
++	} else {
++		out.lo = ( ( in.lo >> amount ) | ( in.hi << ( 32 - amount ) ) );
++		out.hi = ( in.hi >> amount );
++	}
++	return out.u64;
++}
++
++/**
++ * Arithmetic-shift a 64-bit value right (libgcc helper)
++ *
++ * @v value		Value to shift
++ * @v amount		Amount to shift by
++ * @ret shifted		Shifted arithmetic value
++ *
++ * See __ashldi3().
++ */
++int64_t __ashrdi3 ( int64_t value, int amount ) {
++	union di64 in, out;
++
++	if ( amount <= 0 )
++		return value;
++	if ( amount >= 64 )
++		return ( ( value < 0 ) ? -1 : 0 );
++	in.u64 = value;
++	if ( amount >= 32 ) {
++		out.lo = ( (int32_t) in.hi >> ( amount - 32 ) );
++		out.hi = ( (int32_t) in.hi >> 31 );
++	} else {
++		out.lo = ( ( in.lo >> amount ) |
++			   ( (uint32_t) in.hi << ( 32 - amount ) ) );
++		out.hi = ( (int32_t) in.hi >> amount );
++	}
++	return out.u64;
++}

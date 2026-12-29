@@ -1,0 +1,18 @@
+The kbuild path (make -C <kernel> M=$PWD modules) unconditionally
+includes vboxvideo/, but the module is deprecated for kernels 7.0
+and newer: drm_fb_helper_funcs lost its fb_debug_enter/fb_debug_leave
+hooks there, so the build fails. The plain installer path below
+already skips vboxvideo for kernel major >= 7; mirror that behavior
+in the kbuild path as well, using KERNELRELEASE (always available for
+external module builds) instead of uname.
+--- a/src/VBox/Additions/linux/Makefile
++++ b/src/VBox/Additions/linux/Makefile
+@@ -29,6 +29,7 @@
+ # Building from kBuild (make -C <kernel_directory> M=`pwd`)
+ # or inside a kernel source tree.
+ 
+-obj-m = vboxguest/ vboxsf/ vboxvideo/
++KERN_MAJ = $(word 1,$(subst ., ,$(KERNELRELEASE)))
++obj-m = vboxguest/ vboxsf/ $(if $(shell [ "$(KERN_MAJ)" -lt 7 ] && echo y),vboxvideo/,)
+ 
+ else # ! KERNELRELEASE

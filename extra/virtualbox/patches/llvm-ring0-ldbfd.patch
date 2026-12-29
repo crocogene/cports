@@ -1,0 +1,38 @@
+lld refuses the absolute R_X86_64_64 relocations to g_SUPGlobalInfoPage
+in the -shared -nostdlib ELF ring-0 modules (both the VBoxR0 template
+modules and the DTrace extpack ring-0 module), while GNU ld resolves
+them statically against same-link symbols under -Bsymbolic, which the
+code relies on.
+
+Fix: force GNU ld (-fuse-ld=bfd) for the VBoxR0 template on Linux and
+for the VBoxDTraceR0 extpack module.
+
+--- a/Config.kmk
++++ b/Config.kmk
+@@ -5623,6 +5623,11 @@
+ TEMPLATE_VBoxR0_INCS                = $(PATH_ROOT)/include/iprt/nocrt
+ TEMPLATE_VBoxR0_SYSSUFF             = .r0
+ TEMPLATE_VBoxR0_MODE                = a+r,u+w
++# Use GNU ld for the ELF ring-0 modules: lld refuses the absolute R_X86_64_64
++# relocations (e.g. to g_SUPGlobalInfoPage) in these -shared -nostdlib modules,
++# while GNU ld resolves them statically against same-link symbols under
++# -Bsymbolic, which is what the code relies on.
++TEMPLATE_VBoxR0_LDFLAGS.linux       = -fuse-ld=bfd
+ 
+ TEMPLATE_VBoxR0_USES               += dtrace
+ TEMPLATE_VBoxR0_DTRACE_HDR_FLAGS    = --ring-0-context-agnostic
+
+--- a/src/VBox/ExtPacks/VBoxDTrace/Makefile.kmk
++++ b/src/VBox/ExtPacks/VBoxDTrace/Makefile.kmk
+@@ -258,7 +258,10 @@
+  VBoxDTraceR0_TEMPLATE = VBoxR0ExtPackDTrace
+  VBoxDTraceR0_DEFS = IN_VBOXDTRACE_R0 IN_RT_R0
+  ifeq ($(VBOX_LDR_FMT),elf)
+-  VBoxDTraceR0_LDFLAGS = -e ModuleInit
++  # Use GNU ld for this -shared -nostdlib module: lld refuses the absolute
++  # R_X86_64_64 relocations to g_SUPGlobalInfoPage in RuntimeR0.a, while
++  # GNU ld resolves them statically against the same link under -Bsymbolic.
++  VBoxDTraceR0_LDFLAGS = -e ModuleInit -fuse-ld=bfd
+  endif
+  VBoxDTraceR0_INCS = \
+  	include \

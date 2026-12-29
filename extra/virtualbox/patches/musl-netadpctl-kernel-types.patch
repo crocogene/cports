@@ -1,0 +1,23 @@
+__uint32_t and friends are glibc-internal names that musl does not
+define.  Use the kernel __uN types from the already included
+<linux/types.h> for the ethtool.h compatibility typedefs.
+
+--- a/src/VBox/HostDrivers/adpctl/VBoxNetAdpCtl.cpp
++++ b/src/VBox/HostDrivers/adpctl/VBoxNetAdpCtl.cpp
+@@ -54,11 +54,12 @@
+ # include <arpa/inet.h>
+ # include <net/if.h>
+ # include <linux/types.h>
+-/* Older versions of ethtool.h rely on these: */
++/* Older versions of ethtool.h rely on these.  Use the kernel __uN types
++ * from <linux/types.h> above; __uintN_t is a glibc-internal name only. */
+ typedef unsigned long long u64;
+-typedef __uint32_t u32;
+-typedef __uint16_t u16;
+-typedef __uint8_t u8;
++typedef __u32 u32;
++typedef __u16 u16;
++typedef __u8 u8;
+ # include <limits.h> /* for INT_MAX */
+ # include <linux/ethtool.h>
+ # include <linux/sockios.h>

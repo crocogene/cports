@@ -1,0 +1,25 @@
+libc++ hard-errors when emplacing a map entry with an empty key
+tuple via std::piecewise_construct (std::get on tuple<>).  Construct
+the key from the already available local object instead, which is
+equivalent.
+
+--- a/src/libs/dxvk-2.6.2/src/dxvk/dxvk_pipemanager.cpp
++++ b/src/libs/dxvk-2.6.2/src/dxvk/dxvk_pipemanager.cpp
+@@ -441,13 +441,12 @@
+     DxvkBindingLayout bindings(VK_SHADER_STAGE_FRAGMENT_BIT);
+     auto layout = createPipelineLayout(bindings);
+ 
++    /* libc++ cannot instantiate the piecewise emplace with an empty key
++     * tuple (hard error inside std::get on tuple<>); constructing the key
++     * from the local default-constructed object is equivalent. */
+     auto iter = m_shaderLibraries.emplace(
+       std::piecewise_construct,
+-#ifdef VBOX
+-      std::tuple{},
+-#else
+-      std::tuple(),
+-#endif
++      std::tuple(key),
+       std::tuple(m_device, this, key, layout));
+     return &iter.first->second;
+   }

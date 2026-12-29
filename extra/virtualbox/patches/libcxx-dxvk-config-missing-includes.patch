@@ -1,0 +1,13 @@
+libc++ does not leak <algorithm> and <cmath> transitively the way
+libstdc++ does; the bundled dxvk config reader needs std::find_if,
+std::transform and std::isfinite.  Add the includes.
+
+--- a/src/libs/dxvk-2.6.2/src/util/config/config.cpp
++++ b/src/libs/dxvk-2.6.2/src/util/config/config.cpp
+@@ -1,4 +1,6 @@
++#include <algorithm> /* std::find_if, std::transform; not leaked by libc++ */
+ #include <array>
++#include <cmath> /* std::isfinite; not leaked by libc++ */
+ #include <fstream>
+ #include <sstream>
+ #include <iostream>

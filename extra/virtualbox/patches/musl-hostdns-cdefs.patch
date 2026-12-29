@@ -1,0 +1,25 @@
+The __flexarr redefinition workaround needs <sys/cdefs.h>, which
+musl does not have; musl's inotify.h already uses a plain flexible
+array member.  Restrict the workaround to glibc builds.
+
+--- a/src/VBox/Main/src-server/linux/HostDnsServiceLinux.cpp
++++ b/src/VBox/Main/src-server/linux/HostDnsServiceLinux.cpp
+@@ -51,10 +51,14 @@
+ #include <linux/limits.h>
+ 
+ /* Workaround for <sys/cdef.h> defining __flexarr to [] which beats us in
+- * struct inotify_event (char name __flexarr). */
+-#include <sys/cdefs.h>
+-#undef __flexarr
+-#define __flexarr [RT_FLEXIBLE_ARRAY]
++ * struct inotify_event (char name __flexarr).  This is not needed (and
++ * <sys/cdefs.h> does not exist) with musl, whose inotify.h uses 'char
++ * name[]' directly. */
++#if defined(__GLIBC__)
++# include <sys/cdefs.h>
++# undef __flexarr
++# define __flexarr [RT_FLEXIBLE_ARRAY]
++#endif
+ #include <sys/inotify.h>
+ #include <sys/types.h>
+ #include <sys/socket.h>

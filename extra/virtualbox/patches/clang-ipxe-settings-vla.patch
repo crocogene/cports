@@ -1,0 +1,42 @@
+clang rejects a struct member VLA sized by a runtime strlen() in
+the autovivified settings code.  Allocate the name buffer by hand
+after the struct (offsetof + length) instead of using a VLA member.
+
+--- a/src/VBox/Devices/PC/ipxe/src/core/settings.c
++++ b/src/VBox/Devices/PC/ipxe/src/core/settings.c
+@@ -45,6 +45,7 @@
+ #include <ipxe/init.h>
+ #include <ipxe/version.h>
+ #include <ipxe/settings.h>
++#include <stddef.h>
+ 
+ /** @file
+  *
+@@ -307,8 +308,9 @@
+ 					      const char *name ) {
+ 	struct {
+ 		struct autovivified_settings autovivified;
+-		char name[ strlen ( name ) + 1 /* NUL */ ];
++		char name[1]; /* variable-sized, allocated by hand */
+ 	} *new_child;
++	size_t name_len = ( strlen ( name ) + 1 /* NUL */ );
+ 	struct settings *settings;
+ 
+ 	/* Find target parent settings block */
+@@ -319,13 +321,14 @@
+ 		return settings;
+ 
+ 	/* Create new generic settings block */
+-	new_child = zalloc ( sizeof ( *new_child ) );
++	new_child = zalloc ( offsetof ( typeof ( *new_child ), name ) +
++			     name_len );
+ 	if ( ! new_child ) {
+ 		DBGC ( parent, "Settings %p could not create child %s\n",
+ 		       parent, name );
+ 		return NULL;
+ 	}
+-	memcpy ( new_child->name, name, sizeof ( new_child->name ) );
++	memcpy ( new_child->name, name, name_len );
+ 	ref_init ( &new_child->autovivified.refcnt,
+ 		   autovivified_settings_free );
+ 	generic_settings_init ( &new_child->autovivified.generic,

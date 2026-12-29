@@ -1,0 +1,65 @@
+Keep Wayland machine windows continuously exposed (no repaint storm on
+reveal).
+
+Native Wayland compositors (niri 26.04 in particular, since the removal
+of the 1 FPS fallback timer) stop sending frame callbacks to windows
+they do not render: fully covered by other windows, on another
+workspace and so on.  Qt's Wayland platform additionally considers a
+window "not exposed" when no frame callback arrives within
+QT_WAYLAND_FRAME_CALLBACK_TIMEOUT ms (100 by default), and re-exposes
+it on the next delivered callback or configure event.
+
+For the machine window every exposure flip is disruptive:
+
+- while the window is not exposed, Qt discards all widget sync
+  requests, so guest screen updates are not painted and not committed
+  (QWaylandWindow::safeCommit drops the buffers as well); the
+  compositor keeps showing a stale copy of the guest screen;
+- when the window is re-exposed, Qt delivers a full-window expose
+  event, repainting everything that piled up and flushing the whole
+  window in one go.
+
+While a host window covers the machine window these flips repeat (each
+configure event or stray frame callback re-exposes the window), so the
+guest screen goes through repeated full repaint + commit cycles.  When
+the covering window is hidden, the last cycles land on-screen: the VM
+screen visibly flickers several times while redrawing, even though on
+Wayland the compositor retains the window buffer and no repaint is
+needed at all; the revealed area should just show the already-committed
+content.
+
+Disable the frame-callback timeout: a mapped machine window stays
+exposed, guest updates keep painting and committing exactly like on
+X11 (where there is no occlusion gating either), the compositor always
+has up-to-date content, and revealing a covered window requires no
+repaint.  Legitimate exposure changes (show, minimize, configure-driven
+state changes) are unaffected and still produce a single repaint.
+An explicit QT_WAYLAND_FRAME_CALLBACK_TIMEOUT set by the user wins.
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/main.cpp b/src/VBox/Frontends/VirtualBox/src/main.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/main.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/main.cpp
+@@ -440,6 +440,23 @@
+             else
+                 RTEnvSet("QT_QPA_PLATFORM", "wayland");
+         }
++        /* Native Wayland compositors stop sending frame callbacks to windows
++         * they do not render (covered by other windows, on another workspace
++         * and so on), and Qt marks a window "not exposed" when no frame
++         * callback arrives within QT_WAYLAND_FRAME_CALLBACK_TIMEOUT ms.  For
++         * the machine window every such exposure flip is disruptive: while
++         * not exposed, guest screen updates are neither painted nor
++         * committed, and on re-exposure Qt repaints and flushes the whole
++         * window at once.  A covered machine window therefore redraws its
++         * entire guest screen repeatedly instead of not at all (the
++         * compositor retains the window buffer, so revealing it needs no
++         * repaint), which shows up as visible flicker.  Disable the timeout
++         * so a mapped window stays exposed and keeps committing guest
++         * updates exactly like on X11; legitimate exposure changes (show,
++         * minimize and so on) still repaint exactly once. */
++        if (   !qEnvironmentVariableIsSet("QT_WAYLAND_FRAME_CALLBACK_TIMEOUT")
++            && VBGHDisplayServerTypeIsWaylandAvailable(enmDisplayServerType))
++            RTEnvSet("QT_WAYLAND_FRAME_CALLBACK_TIMEOUT", "0");
+ #endif /* VBOX_WS_NIX */
+ 
+         /* Console help preprocessing: */

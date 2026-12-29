@@ -1,0 +1,16 @@
+The hardened loader's dlmopen() interceptor relies on glibc-only
+APIs (dlmopen/Lmid_t).  Make SUP_HARDENED_WITH_DLMOPEN conditional
+on the new VBOX_WITH_GLIBC_DLMOPEN knob (left empty in
+LocalConfig.kmk for musl) instead of hardcoding it on Linux.
+
+--- a/src/VBox/HostDrivers/Support/Makefile.kmk
++++ b/src/VBox/HostDrivers/Support/Makefile.kmk
+@@ -548,7 +548,7 @@
+  	VBOX_DIS_WITH_X86_AMD64 \
+  	LOG_DISABLED
+  SUPR3HardenedStatic_DEFS.linux += \
+- 	SUP_HARDENED_WITH_DLMOPEN
++ 	$(if $(VBOX_WITH_GLIBC_DLMOPEN),SUP_HARDENED_WITH_DLMOPEN)
+  SUPR3HardenedStatic_DEFS.solaris += \
+  	SUP_HARDENED_WITH_DLMOPEN
+  SUPR3HardenedStatic_DEFS.asan    += SUP_HARDENED_WITHOUT_DLOPEN_PATCHING

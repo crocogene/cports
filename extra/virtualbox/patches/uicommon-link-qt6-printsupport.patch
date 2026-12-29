@@ -1,0 +1,22 @@
+UICommon.so is compiled from sources that use QPrinter (UIHelpViewer,
+UIHelpBrowserWidget) but is not linked against Qt6::PrintSupport, so
+the QPrinter constructor is left undefined without a DT_NEEDED entry
+for the provider library.  glibc never notices (lazy binding, and the
+manager binary pulls PrintSupport into the link map), but the hardened
+launcher on musl dlopen()s VirtualBoxVM.so with eager relocation and
+dies with "symbol not found", killing every VM start with exit code 1.
+
+Fix: add PrintSupport to UICommon_QT_MODULES so kBuild links it.
+
+diff --git a/src/VBox/Frontends/VirtualBox/Makefile.kmk b/src/VBox/Frontends/VirtualBox/Makefile.kmk
+--- a/src/VBox/Frontends/VirtualBox/Makefile.kmk
++++ b/src/VBox/Frontends/VirtualBox/Makefile.kmk
+@@ -1621,7 +1621,7 @@
+ # The Qt modules we're using.
+ # (The include directory and lib/framework for each module will be added by the Qt unit.)
+ #
+-UICommon_QT_MODULES = Core Gui Widgets Help StateMachine
++UICommon_QT_MODULES = Core Gui Widgets Help PrintSupport StateMachine
+ ifdef VBOX_WITH_SCREENSAVER_CONTROL
+  UICommon_QT_MODULES.linux    += DBus
+  UICommon_QT_MODULES.linux    += Xml

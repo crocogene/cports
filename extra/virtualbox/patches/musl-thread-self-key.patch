@@ -1,0 +1,27 @@
+musl's pthread_getspecific() does not bounds check the key, and
+RTThreadSelf may run before rtThreadNativeInit() created the key
+(e.g. from RTPrintf), dereferencing far out of bounds.  Validate
+against PTHREAD_KEYS_MAX on non-glibc; the darwin sentinel check
+does not translate because pthread_key_t is unsigned 32-bit here.
+
+--- a/src/VBox/Runtime/r3/posix/thread-posix.cpp
++++ b/src/VBox/Runtime/r3/posix/thread-posix.cpp
+@@ -677,6 +677,18 @@
+     if (RT_LIKELY((intptr_t)g_SelfKey >= 0))
+         return (PRTTHREADINT)pthread_getspecific(g_SelfKey);
+     return NIL_RTTHREAD;
++#elif !defined(__GLIBC__)
++    /* musl and other libcs: pthread_getspecific() does not bounds check
++     * the key, and this may be called before rtThreadNativeInit() has
++     * created it (e.g. from RTPrintf), so the sentinel value would be
++     * dereferenced far out of bounds.  Note that the darwin check above
++     * cannot be used here: pthread_key_t is a 32-bit unsigned type on
++     * linux, so the sentinel converts to a positive intptr_t value and
++     * such a check would always be true.  Valid keys are in the range
++     * 0..PTHREAD_KEYS_MAX-1, limits.h is already included above. */
++    if (RT_LIKELY(g_SelfKey < PTHREAD_KEYS_MAX))
++        return (PRTTHREADINT)pthread_getspecific(g_SelfKey);
++    return NIL_RTTHREAD;
+ #else
+     return (PRTTHREADINT)pthread_getspecific(g_SelfKey);
+ #endif

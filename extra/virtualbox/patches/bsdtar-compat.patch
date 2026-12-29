@@ -1,0 +1,92 @@
+The tar invocations that pack the VBoxKeyboard archive, the Linux
+Additions tarballs and the installer archive use GNU tar specific
+flags: --ignore-failed-read and the -R (record block number) flag.
+bsdtar (the system tar) rejects both.  Drop them; nothing consumes
+the recorded block numbers and an empty keyboard layout list is fine.
+
+--- a/src/VBox/Frontends/Common/VBoxKeyboard/Makefile.kmk
++++ b/src/VBox/Frontends/Common/VBoxKeyboard/Makefile.kmk
+@@ -85,8 +85,8 @@
+ 	$(call MSG_L1,Packing $@)
+ 	$(QUIET)$(RM) -f -- $@ $(patsubst %.bz2,%,$@)
+ ifdef VBOX_GTAR
+-	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 --ignore-failed-read \
+-		-cjRf $@ \
++	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 \
++		-cjf $@ \
+  		-C $(PATH_STAGE)/$(VBoxKeyboard-Files_INST).. VBoxKeyboard
+ else
+ 	$(QUIET)tar -cjf $@ \
+--- a/src/VBox/Additions/linux/Makefile.kmk
++++ b/src/VBox/Additions/linux/Makefile.kmk
+@@ -389,13 +389,13 @@
+ 	$(QUIET)$(MKDIR) -p $(@D)
+ 	$(QUIET)$(CHMOD) 0755 $(VBOX_LNX_ADD_ARCH_INST_DIRS)
+ ifdef VBOX_USE_PBZIP2
+-	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 -cRf $(patsubst %.bz2,%,$@) \
++	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 -cf $(patsubst %.bz2,%,$@) \
+ 		-C $(VBOX_LNX_ADD_INST_OUT_DIR) \
+ 		LICENSE bin init lib other sbin src \
+ 		$(if $(filter $(KBUILD_TYPE),debug),debug)
+ 	$(QUIET)pbzip2 $(patsubst %.bz2,%,$@)
+ else
+-	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 --ignore-failed-read -cjRf $@ \
++	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 -cjf $@ \
+  		-C $(VBOX_LNX_ADD_INST_OUT_DIR) \
+  		LICENSE bin init lib other sbin src \
+  		$(if $(filter $(KBUILD_TYPE),debug),debug)
+@@ -414,12 +414,12 @@
+ 	$(QUIET)$(MKDIR) -p $(@D)
+ 	$(QUIET)$(CHMOD) 0755 $(VBOX_LNX_ADD_DBG_DIRS)
+ ifdef VBOX_USE_PBZIP2
+-	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 -cRf $(patsubst %.bz2,%,$@) \
++	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 -cf $(patsubst %.bz2,%,$@) \
+ 		-C $(VBOX_LNX_ADD_INST_DBG_DIR) \
+ 		bin lib sbin
+ 	$(QUIET)pbzip2 $(patsubst %.bz2,%,$@)
+ else
+-	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 --ignore-failed-read -cjRf $@ \
++	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 -cjf $@ \
+  		-C $(VBOX_LNX_ADD_INST_DBG_DIR) \
+  		bin lib sbin
+ endif
+--- a/src/VBox/Installer/linux/Makefile.kmk
++++ b/src/VBox/Installer/linux/Makefile.kmk
+@@ -459,11 +459,11 @@
+ 	$(QUIET)$(MKDIR) -p $(@D)
+ ifdef VBOX_USE_PBZIP2
+ 	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 \
+-		-cRhf $(patsubst %.bz2,%,$@) -C $(VBOX_LNX_INST_OUT_DIR)/archive $(VBOX_LNX_ARCH_FILES)
++		-chf $(patsubst %.bz2,%,$@) -C $(VBOX_LNX_INST_OUT_DIR)/archive $(VBOX_LNX_ARCH_FILES)
+ 	$(QUIET)pbzip2 $(patsubst %.bz2,%,$@)
+ else
+ 	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 \
+-		-cjRhf $@ -C $(VBOX_LNX_INST_OUT_DIR)/archive $(VBOX_LNX_ARCH_FILES)
++		-cjhf $@ -C $(VBOX_LNX_INST_OUT_DIR)/archive $(VBOX_LNX_ARCH_FILES)
+ endif
+ 	$(QUIET)$(CHMOD) 0644 $@
+ 
+@@ -475,7 +475,7 @@
+ 	$(QUIET)$(RM) -f -- $(VBOX_LNX_INST_OUT_DIR)/VirtualBox-$(VBOX_VERSION_STRING) $@ $(patsubst %.bz2,%,$@)
+ 	$(QUIET)$(LN_SYMLINK) $(VBOX_LNX_INST_OUT_DIR)/archive/ $(VBOX_LNX_INST_OUT_DIR)/VirtualBox-$(VBOX_VERSION_STRING)
+ 	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 \
+-		-cRhf $@ -C $(VBOX_LNX_INST_OUT_DIR) \
++		-chf $@ -C $(VBOX_LNX_INST_OUT_DIR) \
+ 		$(addprefix VirtualBox-$(VBOX_VERSION_STRING)/,$(VBOX_LNX_ARCH_FILES))
+ 	$(QUIET)$(RM) -f -- $(VBOX_LNX_INST_OUT_DIR)/VirtualBox-$(VBOX_VERSION_STRING)
+ 
+@@ -572,12 +572,12 @@
+ 	$(QUIET)$(RM) -f -- $@ $(patsubst %.bz2,%,$@)
+ ifdef VBOX_USE_PBZIP2
+ 	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 \
+-		-cRhf $(patsubst %.bz2,%,$@) -C $(VBOX_LNX_INST_OUT_DIR)/archive-dbg \
++		-chf $(patsubst %.bz2,%,$@) -C $(VBOX_LNX_INST_OUT_DIR)/archive-dbg \
+ 		$(addprefix $(VBOX_LNX_DBG_PATH)/,$(VBOX_LNX_STRIP_BIN) $(VBOX_LNX_DBG_BIN))
+ 	$(QUIET)pbzip2 $(patsubst %.bz2,%,$@)
+ else
+ 	$(QUIET)$(VBOX_GTAR) --dereference --owner 0 --group 0 \
+-		-cjRhf $@ -C $(VBOX_LNX_INST_OUT_DIR)/archive-dbg \
++		-cjhf $@ -C $(VBOX_LNX_INST_OUT_DIR)/archive-dbg \
+ 		$(addprefix $(VBOX_LNX_DBG_PATH)/,$(VBOX_LNX_STRIP_BIN) $(VBOX_LNX_DBG_BIN))
+ endif
+ 

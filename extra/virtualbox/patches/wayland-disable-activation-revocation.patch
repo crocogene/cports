@@ -1,0 +1,135 @@
+Stop the GUI from requesting window activation asynchronously: on native
+Wayland these requests turn into xdg-activation requests, and compositors
+such as niri grant them whenever the last input serial of our connection
+is not older than the seat's last pointer/keyboard enter -- which is the
+case whenever the pointer merely hovers one of our surfaces.  So the user
+switches to another application by keyboard while the pointer happens to
+rest on the machine window (or one of its overlay windows), and moments
+later the compositor moves the focus -- and the workspace view -- back to
+the VM, with no visible reason.
+
+Two asynchronous "return the activation" hacks misbehave this way:
+
+1. UISlidingToolBar activates its Qt::Tool window every time it is shown
+   (queued).  Showing the menu-bar or status-bar editor (or any other
+   sliding tool overlay) then steals the focus after the fact: the
+   activation request fires long enough after the interaction for the
+   user to have switched away already.
+
+2. UIMiniToolBar (the fullscreen/seamless mini toolbar) watches its own
+   QEvent::WindowActivate and, 100ms later, checks whether the parent
+   machine window is the active window; if not, it reports the
+   activation as "stolen", and the machine window responds with
+   raise() + activateWindow().  The check defers while a modal/popup
+   window is open and re-checks every 300ms afterwards, so dismissing a
+   toolbar popup by switching to another application makes the machine
+   window grab the focus right after the switch.
+
+On X11 both hacks exist to fight window managers mis-assigning
+activation to Qt::Tool overlays; Wayland compositors do not need them:
+xdg popups and transient tool windows never take toplevel activation on
+their own (niri additionally does not focus new windows while a
+fullscreen window is active, which is what the machine window is), and
+click-to-focus covers the rest.  Meanwhile every one of these requests
+is a compositor-granted focus steal waiting to happen.  So:
+
+- UISlidingToolBar only activates itself on show when not running on a
+  native Wayland connection;
+- UIMiniToolBar's activation sanity check does not report the activation
+  as stolen on native Wayland when no window of ours owns the keyboard
+  focus (i.e. the user has switched to another application).  When the
+  focus is still within our windows (the user has just clicked the
+  toolbar), the check still reports the stolen activation and the
+  machine window still revokes it, so guest keyboard input keeps
+  working after toolbar interactions just like on X11.
+
+diff --git a/src/VBox/Frontends/VirtualBox/src/widgets/UISlidingToolBar.cpp b/src/VBox/Frontends/VirtualBox/src/widgets/UISlidingToolBar.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/widgets/UISlidingToolBar.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/widgets/UISlidingToolBar.cpp
+@@ -31,14 +31,17 @@
+ #include <QHBoxLayout>
+ 
+ /* GUI includes: */
+ #include "UICommon.h"
+ #include "UIDesktopWidgetWatchdog.h"
+ #include "UISlidingToolBar.h"
+ #include "UIAnimationFramework.h"
+ #include "UIMachineWindow.h"
+ #ifdef VBOX_WS_MAC
+ # include "VBoxUtils-darwin.h"
+ #endif
++#ifdef VBOX_WS_NIX
++# include "VBoxUtils-nix.h"
++#endif
+ 
+ 
+ UISlidingToolBar::UISlidingToolBar(QWidget *pParentWidget, QWidget *pIndentWidget, QWidget *pChildWidget, Position enmPosition)
+@@ -222,12 +225,25 @@
+ #ifdef VBOX_WS_WIN
+     /* Raise tool-window for proper z-order. */
+     raise();
+ #endif
+ 
+-    /* Activate window after it was shown: */
+-    connect(this, &UISlidingToolBar::sigShown,
+-            this, &UISlidingToolBar::sltActivateWindow, Qt::QueuedConnection);
++    /* Activate window after it was shown.  On a native Wayland session this
++     * turns into an xdg-activation request, which compositors may honor long
++     * after the user has switched to another window (the input serial of our
++     * connection stays "fresh" while the pointer merely rests on one of our
++     * surfaces): the tool window pops up and yanks the focus -- and the
++     * workspace view -- away from the application the user is working with.
++     * Wayland compositors do not need this workaround (transient tool
++     * windows never take toplevel activation on their own), so only keep
++     * it for X11. */
++#ifdef VBOX_WS_NIX
++    if (NativeWindowSubsystem::displayServerType() != VBGHDISPLAYSERVERTYPE_PURE_WAYLAND)
++#endif
++    {
++        connect(this, &UISlidingToolBar::sigShown,
++                this, &UISlidingToolBar::sltActivateWindow, Qt::QueuedConnection);
++    }
+     /* Update window geometry after parent geometry changed: */
+     /* Leave this in the old connection syntax for now: */
+     connect(parent(), SIGNAL(sigGeometryChange(const QRect&)),
+             this, SLOT(sltParentGeometryChanged(const QRect&)));
+diff --git a/src/VBox/Frontends/VirtualBox/src/widgets/UIMiniToolBar.cpp b/src/VBox/Frontends/VirtualBox/src/widgets/UIMiniToolBar.cpp
+--- a/src/VBox/Frontends/VirtualBox/src/widgets/UIMiniToolBar.cpp
++++ b/src/VBox/Frontends/VirtualBox/src/widgets/UIMiniToolBar.cpp
+@@ -785,19 +785,36 @@
+ void UIMiniToolBar::sltCheckWindowActivationSanity()
+ {
+     /* Do nothing if parent window is already active: */
+     if (   m_pParent
+         && QGuiApplication::focusWindow() == m_pParent->windowHandle())
+         return;
+ 
++#ifdef VBOX_WS_NIX
++    /* On a native Wayland session, revoking the "stolen" activation from
++     * here is a compositor-granted focus steal: the xdg-activation request
++     * is honored while our input serial is still fresh, and it stays fresh
++     * as long as the pointer merely rests on one of our surfaces.  The
++     * check defers while a popup is open and fires afterwards, so
++     * dismissing the popup by switching to another application would make
++     * the machine window take the focus right after the switch, with no
++     * visible reason.  Only report the stolen activation while the
++     * keyboard focus is still within our own windows (the user just
++     * interacted with the toolbar); if another application owns the focus,
++     * the activation is not ours to take back. */
++    if (   NativeWindowSubsystem::displayServerType() == VBGHDISPLAYSERVERTYPE_PURE_WAYLAND
++        && QApplication::activeWindow() == 0)
++        return;
++#endif
++
+     /* We can't touch window activation if have modal or popup
+      * window opened, otherwise internal Qt state get flawed: */
+     if (   QApplication::activeModalWidget()
+         || QApplication::activePopupWidget())
+     {
+         /* But we should recheck the state in let's say 300ms: */
+         QTimer::singleShot(300, this, SLOT(sltCheckWindowActivationSanity()));
+         return;
+     }
+ 
+     /* Notify listener about we have stole window activation: */
+     emit sigNotifyAboutWindowActivationStolen();

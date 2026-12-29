@@ -1,0 +1,46 @@
+.symver symbol versioning is a glibc-only feature; on musl the
+versioned references would simply not resolve.  Guard the whole
+symvers.h content on __GLIBC__.
+
+--- a/include/iprt/linux/symvers.h
++++ b/include/iprt/linux/symvers.h
+@@ -49,14 +49,18 @@
+ /* Use versions of glibc symbols which are available in 32-bit EL3 or
+  * 64-bit EL4.  Currently only those symbols needed by the Additions,
+  * though this could probably be extended to work for host builds too. */
+-#if defined(RT_ARCH_AMD64)
++/* Symbol versioning is a glibc feature; musl and other libcs have no
++ * versioned symbols, so referencing them there would not resolve. */
++#if defined(__GLIBC__)
++# if defined(RT_ARCH_AMD64)
+ __asm__(".symver memcpy,memcpy@GLIBC_2.2.5");
+ __asm__(".symver posix_spawn,posix_spawn@GLIBC_2.2.5");
+-#elif defined(RT_ARCH_ARM64)
++# elif defined(RT_ARCH_ARM64)
+ __asm__(".symver memcpy,memcpy@GLIBC_2.17");
+ __asm__(".symver posix_spawn,posix_spawn@GLIBC_2.17");
+-#else  /* RT_ARCH_X86 */
++# else  /* RT_ARCH_X86 */
+ __asm__(".symver posix_spawn,posix_spawn@GLIBC_2.2");
++# endif
+ #endif
+ 
+ /* Do not use *_chk functions */
+@@ -80,12 +84,14 @@
+ #ifdef fnctl
+ # undef fcntl
+ #endif
+-#if defined(RT_ARCH_AMD64)
++#if defined(__GLIBC__)
++# if defined(RT_ARCH_AMD64)
+ __asm__(".symver fcntl64,fcntl@GLIBC_2.2.5");
+-#elif defined(RT_ARCH_ARM64)
++# elif defined(RT_ARCH_ARM64)
+ __asm__(".symver fcntl64,fcntl@GLIBC_2.17");
+-#else
++# else
+ __asm__(".symver fcntl64,fcntl@GLIBC_2.0");
++# endif
+ #endif
+ 
+ /* Do not use ISO C99 scanf which has a glibc 2.7 dependency. */
