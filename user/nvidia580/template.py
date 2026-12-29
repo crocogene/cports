@@ -1,6 +1,6 @@
 pkgname = "nvidia580"
 pkgver = "580.196.11"
-pkgrel = 0
+pkgrel = 1
 _basename = f"NVIDIA-Linux-{self.profile.arch}-{pkgver}"
 archs = ["aarch64", "x86_64"]
 hostmakedepends = ["patchelf", "python"]
@@ -310,3 +310,18 @@ def _(self):
     if self.rparent.profile.arch == "x86_64":
         retv += ["usr/lib/nvidia/wine"]
     return retv
+
+
+@split("utils")
+def _(self):
+    self.subdesc = "management tools"
+    self.depends += [self.with_pkgver("nvidia580-libs")]
+
+    return [
+        "usr/bin/nvidia-bug-report",
+        "usr/bin/nvidia-debugdump",
+        "usr/bin/nvidia-smi",
+        "usr/share/glvnd/egl_vendor.d/10_nvidia.json",
+        "usr/share/vulkan/icd.d/nvidia_icd.json",
+        "usr/share/vulkan/implicit_layer.d/nvidia_layers.json",
+    ]
