@@ -3,6 +3,12 @@ pkgver = "20260817.0"
 pkgrel = 0
 build_style = "cmake"
 configure_args = [
+    # Upstream's Table.DestroyedCallsFail death test is broken in non-NDEBUG
+    # builds without swisstable generations (only enabled under sanitizers):
+    # SwisstableAssertAccessToDestroyedTable() stays true but cap.IsDestroyed()
+    # is always false, so EXPECT_DEATH can never fire. Building as Release
+    # defines NDEBUG and makes the test correctly skip itself.
+    "-DCMAKE_BUILD_TYPE=Release",
     "-DCMAKE_CXX_STANDARD=17",
     "-DBUILD_SHARED_LIBS=ON",
     "-DABSL_PROPAGATE_CXX_STD=ON",

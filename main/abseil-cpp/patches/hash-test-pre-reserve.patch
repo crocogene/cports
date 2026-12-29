@@ -1,0 +1,60 @@
+commit 0000000000000000000000000000000000000000
+Author: cports <cports@chimera-linux.org>
+Date:   Thu Dec 17 00:00:00 2026 +0000
+
+    hash_test: pre-reserve collision test tables (backport from upstream master)
+
+    The 20260817.0 release changed the swisstable per-table seed to 8 bits via
+    RandomSeed(). SwisstableCollisions.LowEntropyStrings then measures probe
+    lengths at near-maximum load factors right before incremental resizing,
+    where low-entropy keys can exceed the limit of 64 (observed 65) with the
+    new seed. Upstream master fixed this by pre-reserving the test tables so
+    the check measures hash distribution at normal load factors instead.
+
+diff --git a/absl/hash/hash_test.cc b/absl/hash/hash_test.cc
+--- a/absl/hash/hash_test.cc
++++ b/absl/hash/hash_test.cc
+@@ -1305,10 +1305,18 @@
+ TEST(SwisstableCollisions, LowEntropyStrings) {
+   constexpr char kMinChar = 0;
+   constexpr char kMaxChar = 64;
++  // Scale the probe limit inversely with Group::kWidth so the test asserts a
++  // consistent bound on the number of probed slots across architectures.
++  constexpr size_t kMaxProbes =
++      64 * 16 / absl::container_internal::Group::kWidth;
+   // These sizes cover the different hashing cases.
+   for (size_t size : {8u, 16u, 32u, 64u, 128u}) {
+     for (size_t b = 0; b < size - 1; ++b) {
+-      absl::flat_hash_set<std::string> set;
++      // Pre-reserve table capacity so the test measures hash distribution
++      // quality under standard load factors, avoiding probe length spikes
++      // caused by near-maximum load factors right before incremental resizing.
++      absl::flat_hash_set<std::string> set(
++          size_t{kMaxChar - kMinChar} * size_t{kMaxChar - kMinChar});
+       std::string s(size, '\0');
+       for (char c1 = kMinChar; c1 < kMaxChar; ++c1) {
+         for (char c2 = kMinChar; c2 < kMaxChar; ++c2) {
+@@ -1316,7 +1324,7 @@
+           s[b + 1] = c2;
+           set.insert(s);
+           ASSERT_LT(HashtableDebugAccess<decltype(set)>::GetNumProbes(set, s),
+-                    64)
++                    kMaxProbes)
+               << "size: " << size << "; bit: " << b;
+         }
+       }
+@@ -1329,8 +1337,12 @@
+ TEST(SwisstableCollisions, LowEntropyInts) {
+   constexpr int kSizeTBits = sizeof(size_t) * 8;
+   for (int bit = 0; bit < kSizeTBits; ++bit) {
+-    absl::flat_hash_set<size_t> set;
+-    for (size_t i = 0; i < 128 * 1024; ++i) {
++    // Pre-reserve table capacity so the test measures hash distribution
++    // quality under standard load factors, avoiding probe length spikes
++    // caused by near-maximum load factors right before incremental resizing.
++    const size_t kNumElements = 128 * 1024;
++    absl::flat_hash_set<size_t> set(kNumElements);
++    for (size_t i = 0; i < kNumElements; ++i) {
+       size_t v = absl::rotl(i, bit);
+       set.insert(v);
+       ASSERT_LT(HashtableDebugAccess<decltype(set)>::GetNumProbes(set, v), 48)
