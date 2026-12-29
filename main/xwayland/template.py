@@ -1,5 +1,5 @@
 pkgname = "xwayland"
-pkgver = "24.1.15"
+pkgver = "26.1.0"
 pkgrel = 0
 build_style = "meson"
 configure_args = [
@@ -19,7 +19,6 @@ makedepends = [
     "font-util-devel",
     "libei-devel",
     "libepoxy-devel",
-    "libtirpc-devel",
     "libxcb-devel",
     "libxcvt-devel",
     "libxfont2-devel",
@@ -39,7 +38,7 @@ pkgdesc = "Xwayland X server"
 license = "MIT"
 url = "https://xorg.freedesktop.org"
 source = f"https://gitlab.freedesktop.org/xorg/xserver/-/archive/xwayland-{pkgver}/xserver-xwayland-{pkgver}.tar.gz"
-sha256 = "6b2ae147becce7c5ae291b00593e73b4a0f2031f06b11c4d6b8c365019222e01"
+sha256 = "edccc649b7e2809b771e8de5f6f44f061d546992c3545f6fae4b2dfdb0233aaa"
 hardening = ["!vis", "!cfi"]
 # needs xtest repository
 options = ["!check"]
