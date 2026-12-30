@@ -1,0 +1,20 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 4301fd1..45b2d6b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -85,3 +85,15 @@ if (TINYGLTF_INSTALL)
+     endif()
+ 
+ endif(TINYGLTF_INSTALL)
++
++# Upstream Catch-based test suite (tests/tester.cc + tests/Makefile)
++include(CTest)
++if(BUILD_TESTING)
++  add_executable(tinygltf_tester tests/tester.cc)
++  target_include_directories(tinygltf_tester PRIVATE
++    ${CMAKE_CURRENT_SOURCE_DIR}
++    ${CMAKE_CURRENT_SOURCE_DIR}/tests)
++  add_test(NAME tinygltf_tester COMMAND tinygltf_tester)
++  set_tests_properties(tinygltf_tester PROPERTIES
++    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
++endif()
